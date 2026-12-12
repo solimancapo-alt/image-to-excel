@@ -18,13 +18,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
-      - name: Check Java version
+      - name: Check Java
         run: java -version
 
       - name: Set up Flutter
@@ -43,12 +42,10 @@ jobs:
         shell: bash
         run: |
           set -e
-
           ZIP_NAME="IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip"
 
           if [ ! -f "$ZIP_NAME" ]; then
             echo "ERROR: Source ZIP not found: $ZIP_NAME"
-            echo "Files in repository:"
             ls -la
             exit 1
           fi
@@ -58,8 +55,7 @@ jobs:
           cp -a extracted/. .
           rm -rf extracted
 
-          echo "Source files extracted successfully."
-          ls -la
+          echo "Source extracted successfully."
 
       - name: Generate Android platform
         run: |
@@ -80,7 +76,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           mkdir -p assets/tessdata
 
           curl -L --fail --retry 3 \
@@ -93,8 +88,6 @@ jobs:
 
           test -s assets/tessdata/ara.traineddata
           test -s assets/tessdata/eng.traineddata
-
-          echo "Arabic and English OCR models downloaded."
 
       - name: Install Flutter dependencies
         run: flutter pub get
@@ -139,7 +132,6 @@ jobs:
         shell: bash
         run: |
           set -e
-
           APK="build/app/outputs/flutter-apk/app-release.apk"
 
           if [ ! -s "$APK" ]; then
@@ -147,7 +139,6 @@ jobs:
             exit 1
           fi
 
-          echo "APK generated successfully."
           ls -lh "$APK"
           sha256sum "$APK"
 
