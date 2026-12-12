@@ -9,33 +9,46 @@ permissions:
 
 jobs:
   build:
+    name: Build Image to Excel APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+          cache: gradle
 
-      - name: Setup Flutter
+      - name: Check Java version
+        run: java -version
+
+      - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
 
+      - name: Check Flutter
+        run: |
+          flutter --version
+          dart --version
+
       - name: Extract project source ZIP
         shell: bash
         run: |
           set -e
+
           ZIP_NAME="IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip"
 
           if [ ! -f "$ZIP_NAME" ]; then
             echo "ERROR: Source ZIP not found: $ZIP_NAME"
+            echo "Files in repository:"
             ls -la
             exit 1
           fi
@@ -45,16 +58,18 @@ jobs:
           cp -a extracted/. .
           rm -rf extracted
 
-          if [ ! -f pubspec.yaml ]; then
-            echo "ERROR: pubspec.yaml not found"
-            find . -maxdepth 3 -type f | head -100
-            exit 1
-          fi
+          echo "Source files extracted successfully."
+          ls -la
 
-      - name: Create Android platform files
-        run: flutter create --platforms=android --org com.soliman.image_to_excel .
+      - name: Generate Android platform
+        run: |
+          set -e
+          flutter create \
+            --platforms=android \
+            --org com.soliman.image_to_excel \
+            .
 
-      - name: Prepare Android project
+      - name: Prepare Android configuration
         shell: bash
         run: |
           set -e
@@ -65,6 +80,7 @@ jobs:
         shell: bash
         run: |
           set -e
+
           mkdir -p assets/tessdata
 
           curl -L --fail --retry 3 \
@@ -75,7 +91,10 @@ jobs:
             https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata \
             -o assets/tessdata/eng.traineddata
 
-          ls -lh assets/tessdata/
+          test -s assets/tessdata/ara.traineddata
+          test -s assets/tessdata/eng.traineddata
+
+          echo "Arabic and English OCR models downloaded."
 
       - name: Install Flutter dependencies
         run: flutter pub get
@@ -92,23 +111,25 @@ jobs:
           import '../lib/main.dart' as app;
 
           void main() {
-            testWidgets('Image to Excel home screen starts successfully',
-                (WidgetTester tester) async {
-              app.main();
+            testWidgets(
+              'Image to Excel home screen starts successfully',
+              (WidgetTester tester) async {
+                app.main();
 
-              await tester.pump();
-              await tester.pump(const Duration(seconds: 2));
+                await tester.pump();
+                await tester.pump(const Duration(seconds: 2));
 
-              expect(tester.takeException(), isNull);
-              expect(find.byType(MaterialApp), findsOneWidget);
-            });
+                expect(tester.takeException(), isNull);
+                expect(find.byType(MaterialApp), findsOneWidget);
+              },
+            );
           }
           EOF
 
-      - name: Analyze source code
+      - name: Analyze Flutter project
         run: flutter analyze --no-fatal-infos
 
-      - name: Run tests
+      - name: Run Flutter tests
         run: flutter test --reporter expanded --no-pub
 
       - name: Build release APK
@@ -118,14 +139,17 @@ jobs:
         shell: bash
         run: |
           set -e
+
           APK="build/app/outputs/flutter-apk/app-release.apk"
 
-          if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated"
+          if [ ! -s "$APK" ]; then
+            echo "ERROR: APK was not generated."
             exit 1
           fi
 
+          echo "APK generated successfully."
           ls -lh "$APK"
+          sha256sum "$APK"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
