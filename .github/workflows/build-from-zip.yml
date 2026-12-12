@@ -36,7 +36,6 @@ jobs:
 
           if [ ! -f "$ZIP_NAME" ]; then
             echo "ERROR: Source ZIP not found: $ZIP_NAME"
-            echo "Files in repository:"
             ls -la
             exit 1
           fi
@@ -46,11 +45,14 @@ jobs:
           cp -a extracted/. .
           rm -rf extracted
 
-          if [ ! -f "pubspec.yaml" ]; then
-            echo "ERROR: pubspec.yaml was not found after extraction."
+          if [ ! -f pubspec.yaml ]; then
+            echo "ERROR: pubspec.yaml not found"
             find . -maxdepth 3 -type f | head -100
             exit 1
           fi
+
+      - name: Create Android platform files
+        run: flutter create --platforms=android --org com.soliman.image_to_excel .
 
       - name: Prepare Android project
         shell: bash
@@ -94,7 +96,7 @@ jobs:
           APK="build/app/outputs/flutter-apk/app-release.apk"
 
           if [ ! -f "$APK" ]; then
-            echo "ERROR: APK was not generated."
+            echo "ERROR: APK was not generated"
             exit 1
           fi
 
