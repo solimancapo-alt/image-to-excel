@@ -30,10 +30,11 @@ jobs:
 
       - name: Extract source archive
         run: |
-          test -s IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip
+          test -s IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip
           mkdir -p extracted
-          unzip -q IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip -d extracted
-          cp -a extracted/image_to_excel_1_1/. .
+          unzip -q IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip -d extracted
+          cp -a extracted/. .
+          rm -rf extracted
           test -f pubspec.yaml
           test -f scripts/prepare_android.sh
 
