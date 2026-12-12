@@ -1,6 +1,6 @@
 name: Build Android APK from uploaded ZIP
 
-'on':
+on:
   workflow_dispatch:
 
 permissions:
@@ -10,6 +10,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,7 +29,13 @@ jobs:
           cache: true
 
       - name: Extract source archive
-        run: test -s IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip && mkdir -p extracted && unzip -q IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip -d extracted && cp -a extracted/image_to_excel_1_1/. . && test -f pubspec.yaml && test -f scripts/prepare_android.sh
+        run: |
+          test -s IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip
+          mkdir -p extracted
+          unzip -q IMAGE_TO_EXCEL_PHASE_1_1_PDF_SUPPORT_SOURCE.zip -d extracted
+          cp -a extracted/image_to_excel_1_1/. .
+          test -f pubspec.yaml
+          test -f scripts/prepare_android.sh
 
       - name: Generate Android project
         run: flutter create --platforms=android --org com.image2excel --project-name image_to_excel .
@@ -36,11 +43,17 @@ jobs:
       - name: Configure Android host
         run: bash scripts/prepare_android.sh
 
-      - name: Download Arabic OCR model
-        run: mkdir -p assets/tessdata && curl --fail --location --retry 4 --retry-all-errors https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata --output assets/tessdata/ara.traineddata && test "$(stat -c%s assets/tessdata/ara.traineddata)" -gt 100000
-
-      - name: Download English OCR model
-        run: curl --fail --location --retry 4 --retry-all-errors https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata --output assets/tessdata/eng.traineddata && test "$(stat -c%s assets/tessdata/eng.traineddata)" -gt 100000
+      - name: Download offline OCR models
+        run: |
+          mkdir -p assets/tessdata
+          curl --fail --location --retry 4 --retry-all-errors \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata \
+            --output assets/tessdata/ara.traineddata
+          curl --fail --location --retry 4 --retry-all-errors \
+            https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata \
+            --output assets/tessdata/eng.traineddata
+          test "$(stat -c%s assets/tessdata/ara.traineddata)" -gt 100000
+          test "$(stat -c%s assets/tessdata/eng.traineddata)" -gt 100000
 
       - name: Resolve dependencies
         run: flutter pub get
@@ -55,7 +68,10 @@ jobs:
         run: flutter build apk --release
 
       - name: Verify APK
-        run: test -s build/app/outputs/flutter-apk/app-release.apk && sha256sum build/app/outputs/flutter-apk/app-release.apk && ls -lh build/app/outputs/flutter-apk/app-release.apk
+        run: |
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          sha256sum build/app/outputs/flutter-apk/app-release.apk
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
