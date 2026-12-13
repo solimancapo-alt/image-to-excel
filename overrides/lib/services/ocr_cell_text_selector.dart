@@ -80,7 +80,7 @@ class OcrCellTextSelector {
     final digits = _count(_digits, value);
     final latin = _count(_latin, value);
     // Prefer compact, coherent item labels; penalize fragmented hallucinations.
-    final fragmentationPenalty = words > 3 ? (words - 3) * 40 : 0;
+    final fragmentationPenalty = words > 2 ? (words - 2) * 30 : 0;
     return letters * 2 + words * 7 - digits * 8 - latin * 8 - fragmentationPenalty;
   }
 
