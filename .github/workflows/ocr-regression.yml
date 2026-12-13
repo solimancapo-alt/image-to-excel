@@ -1,4 +1,5 @@
 name: OCR Regression Checks
+# Regression suite includes Arabic invoice column-layout fixtures.
 
 on:
   push:
