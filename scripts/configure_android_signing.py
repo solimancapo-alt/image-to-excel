@@ -66,7 +66,6 @@ def main() -> None:
         [
             "keytool", "-list", "-keystore", str(KEYSTORE),
             "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
-            "-alias", os.environ["ANDROID_KEY_ALIAS"],
         ],
         capture_output=True,
         text=True,
@@ -75,8 +74,27 @@ def main() -> None:
     if store_check.returncode != 0:
         KEYSTORE.unlink(missing_ok=True)
         fail(
-            "the decoded JKS could not be opened with ANDROID_KEYSTORE_PASSWORD "
-            "and ANDROID_KEY_ALIAS. Recheck the matching store password and alias; "
+            "the decoded JKS could not be opened with ANDROID_KEYSTORE_PASSWORD. "
+            "This isolates the failure to the keystore bytes or store password; "
+            "the alias and private-key password have not been tested yet. "
+            "No secret values were printed."
+        )
+
+    alias_check = subprocess.run(
+        [
+            "keytool", "-list", "-keystore", str(KEYSTORE),
+            "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
+            "-alias", os.environ["ANDROID_KEY_ALIAS"],
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if alias_check.returncode != 0:
+        KEYSTORE.unlink(missing_ok=True)
+        fail(
+            "the JKS opened successfully, but ANDROID_KEY_ALIAS was not found "
+            "inside it. Check the alias from the original signing setup; "
             "no secret values were printed."
         )
 
