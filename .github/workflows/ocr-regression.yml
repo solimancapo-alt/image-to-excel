@@ -53,6 +53,7 @@ jobs:
           rm -rf overrides
           python3 scripts/apply_source_overrides.py
           python3 scripts/enable_hocr_ocr.py
+          python3 scripts/patch_table_detector.py
 
       - name: Download OCR language models for analysis and tests
         shell: bash
