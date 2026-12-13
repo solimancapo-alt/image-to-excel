@@ -9,7 +9,7 @@ class HocrTableParser {
   static final RegExp _spanOpen = RegExp(r'<span\b([^>]*)>', caseSensitive: false);
   static final RegExp _wordClass = RegExp(r'\bocrx_word\b', caseSensitive: false);
   static final RegExp _title = RegExp(
-    r'\btitle\s*=\s*["\']([^"\']*)["\']',
+    r'''\btitle\s*=\s*["']([^"']*)["']''',
     caseSensitive: false,
   );
   static final RegExp _bbox = RegExp(
