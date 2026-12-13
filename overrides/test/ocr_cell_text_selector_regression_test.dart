@@ -27,6 +27,18 @@ void main() {
     expect(value, 'زيت نباتى');
   });
 
+  test('uses consensus when independent OCR passes agree on an item name', () {
+    final value = selector.select(
+      combined: 'زيت نباتى',
+      sparse: 'زيت نباتى',
+      arabic: 'زيت نباتى',
+      arabicSparse: 'نيف رئما يهة نباتى',
+      english: '',
+      arabicLine: 'نيف رئما يهة نباتى',
+    );
+    expect(value, 'زيت نباتى');
+  });
+
   test('uses English OCR for Western-digit-only cells', () {
     final value = selector.select(
       combined: 'a',
@@ -36,5 +48,17 @@ void main() {
       english: '150',
     );
     expect(value, '150');
+  });
+
+  test('uses the line-mode English pass when it recovers more digits', () {
+    final value = selector.select(
+      combined: '12',
+      sparse: '',
+      arabic: '',
+      arabicSparse: '',
+      english: '12',
+      englishLine: '120',
+    );
+    expect(value, '120');
   });
 }
