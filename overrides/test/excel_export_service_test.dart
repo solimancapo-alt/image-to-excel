@@ -4,7 +4,7 @@ import 'package:image_to_excel/models/extracted_document.dart';
 import 'package:image_to_excel/services/excel_export_service.dart';
 
 void main() {
-  const service = ExcelExportService();
+  final service = ExcelExportService();
 
   ExtractedDocument document(List<List<String>> rows, {String title = 'فاتورة'}) {
     return ExtractedDocument(
@@ -16,15 +16,15 @@ void main() {
   }
 
   test('refuses an empty document list', () async {
-    expect(
-      () => service.buildWorkbookBytes(<ExtractedDocument>[]),
+    await expectLater(
+      service.buildWorkbookBytes(<ExtractedDocument>[]),
       throwsA(isA<StateError>()),
     );
   });
 
   test('refuses placeholder-only OCR results', () async {
-    expect(
-      () => service.buildWorkbookBytes(<ExtractedDocument>[
+    await expectLater(
+      service.buildWorkbookBytes(<ExtractedDocument>[
         document(<List<String>>[
           <String>['لم يتم استخراج نص من الصورة'],
         ]),
