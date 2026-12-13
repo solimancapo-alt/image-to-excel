@@ -82,13 +82,23 @@ _HorizontalSpan? _dominantHorizontalSpan(
 ) {
   final spans = <_HorizontalSpan>[];
   for (final line in horizontalLines) {
-    final y = ((line.start + line.end) / 2).floor().clamp(0, image.height - 1);
+    // Scan a narrow band, not one row: photographed receipts are often
+    // slightly skewed and a single scanline can miss the pale blue rule.
+    final bandTop = (line.start - 2).clamp(0, image.height - 1);
+    final bandBottom = (line.end + 2).clamp(bandTop + 1, image.height);
     var left = -1;
     var right = -1;
     for (var x = 0; x < image.width; x++) {
-      final pixel = image.getPixel(x, y);
-      final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
-      if (luminance < 125) {
+      var hasInk = false;
+      for (var y = bandTop; y < bandBottom; y++) {
+        final pixel = image.getPixel(x, y);
+        final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
+        if (luminance < 125) {
+          hasInk = true;
+          break;
+        }
+      }
+      if (hasInk) {
         if (left < 0) left = x;
         right = x;
       }
