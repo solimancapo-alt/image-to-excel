@@ -61,6 +61,17 @@ void main() {
     expect(value, 'زيت');
   });
 
+  test('prefers non-zero English digits over Arabic zero hallucinations', () {
+    final value = selector.select(
+      combined: '00',
+      sparse: '00',
+      arabic: '00',
+      arabicSparse: '00',
+      english: '80',
+    );
+    expect(value, '80');
+  });
+
   test('uses consensus when English OCR confuses 5 with 3', () {
     final value = selector.select(
       combined: '5',
