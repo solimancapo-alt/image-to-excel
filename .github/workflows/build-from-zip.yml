@@ -9,6 +9,7 @@ on:
       - 'overrides/**'
       - 'scripts/apply_source_overrides.py'
       - 'scripts/enable_hocr_ocr.py'
+      - 'scripts/enable_structured_table_ocr.py'
       - '.github/workflows/build-from-zip.yml'
   workflow_dispatch:
 
@@ -77,6 +78,7 @@ jobs:
           rm -rf overrides
           python3 scripts/apply_source_overrides.py
           python3 scripts/enable_hocr_ocr.py
+          python3 scripts/enable_structured_table_ocr.py
           echo "Reviewed source updates applied."
 
       - name: Generate Android platform
