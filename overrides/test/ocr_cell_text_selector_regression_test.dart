@@ -61,6 +61,18 @@ void main() {
     expect(value, 'زيت');
   });
 
+  test('uses the enhanced automatic Arabic pass for decorative item labels', () {
+    final value = selector.select(
+      combined: '',
+      sparse: '',
+      arabic: '',
+      arabicSparse: '',
+      english: '',
+      arabicAuto: 'زيت نباتي',
+    );
+    expect(value, 'زيت نباتي');
+  });
+
   test('prefers non-zero English digits over Arabic zero hallucinations', () {
     final value = selector.select(
       combined: '00',
