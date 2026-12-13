@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image_to_excel/models/extracted_document.dart';
 import 'package:image_to_excel/screens/review_screen.dart';
 
+// Regression coverage for the interactive review grid.
 void main() {
   testWidgets('review grid shows row numbers and edits a cell', (tester) async {
     final document = ExtractedDocument(
