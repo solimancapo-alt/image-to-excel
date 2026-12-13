@@ -18,8 +18,11 @@ class OcrCellTextSelector {
     required String arabic,
     required String arabicSparse,
     required String english,
+    String arabicLine = '',
+    String englishLine = '',
   }) {
     final candidates = [combined, sparse, arabic, arabicSparse]
+         .followedBy([arabicLine])
         .map(_clean)
         .where((value) => _count(_arabic, value) > 0)
         .map(_arabicOnly)
@@ -41,18 +44,22 @@ class OcrCellTextSelector {
 
     // Quantity and price cells are best handled by the English model.
     final englishText = _clean(english);
+    final englishLineText = _clean(englishLine);
+    final selectedEnglish = _count(_digits, englishLineText) > _count(_digits, englishText)
+        ? englishLineText
+        : englishText;
     final combinedText = _clean(combined);
-    final englishDigits = _count(_digits, englishText);
+    final englishDigits = _count(_digits, selectedEnglish);
     final combinedDigits = _count(_digits, combinedText);
     if (englishDigits > 0 && englishDigits >= combinedDigits) {
-      return englishText;
+      return selectedEnglish;
     }
     if (combinedText.isNotEmpty) return combinedText;
     final sparseText = _clean(sparse);
     if (sparseText.isNotEmpty) return sparseText;
     final arabicText = _clean(arabic);
     if (arabicText.isNotEmpty) return arabicText;
-    return englishText;
+    return selectedEnglish;
   }
 
   String _clean(String value) => value
