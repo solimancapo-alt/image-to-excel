@@ -53,6 +53,45 @@ void main() {
     ]);
   });
 
+
+  test('merges column fragments emitted as separate OCR lines in the same visual row', () {
+    const hocr = '''
+      <span class='ocr_line' title='bbox 20 10 60 30'>
+        <span class='ocrx_word' title='bbox 20 10 60 30'>السعر</span>
+      </span>
+      <span class='ocr_line' title='bbox 100 10 145 30'>
+        <span class='ocrx_word' title='bbox 100 10 145 30'>الكمية</span>
+      </span>
+      <span class='ocr_line' title='bbox 200 10 245 30'>
+        <span class='ocrx_word' title='bbox 200 10 245 30'>الصنف</span>
+      </span>
+      <span class='ocr_line' title='bbox 20 40 45 60'>
+        <span class='ocrx_word' title='bbox 20 40 45 60'>120</span>
+      </span>
+      <span class='ocr_line' title='bbox 110 40 125 60'>
+        <span class='ocrx_word' title='bbox 110 40 125 60'>5</span>
+      </span>
+      <span class='ocr_line' title='bbox 200 40 260 60'>
+        <span class='ocrx_word' title='bbox 200 40 260 60'>أرز فاخر</span>
+      </span>
+      <span class='ocr_line' title='bbox 20 70 45 90'>
+        <span class='ocrx_word' title='bbox 20 70 45 90'>80</span>
+      </span>
+      <span class='ocr_line' title='bbox 110 70 125 90'>
+        <span class='ocrx_word' title='bbox 110 70 125 90'>2</span>
+      </span>
+      <span class='ocr_line' title='bbox 210 70 250 90'>
+        <span class='ocrx_word' title='bbox 210 70 250 90'>سكر</span>
+      </span>
+    ''';
+
+    expect(parser.parse(hocr), [
+      ['الصنف', 'الكمية', 'السعر'],
+      ['أرز فاخر', '5', '120'],
+      ['سكر', '2', '80'],
+    ]);
+  });
+
   test('returns an empty grid when hOCR has no word bounding boxes', () {
     expect(
       parser.parse('<html><body><span class="ocr_line">فاتورة</span></body></html>'),
