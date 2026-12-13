@@ -44,7 +44,7 @@ class InvoiceTotalsCheck {
 
 class InvoiceTotalsValidator {
   static final RegExp _totalLabel = RegExp(
-    r'(الإجمالي|الاجمالي|المجموع|total|grand total)',
+    r'(الإجمالي|الاجمالي|إجمالي|اجمالي|المجموع|total|grand total)',
     caseSensitive: false,
   );
   static final RegExp _digits = RegExp(r'[٠-٩۰-۹]');
