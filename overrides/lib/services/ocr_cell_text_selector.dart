@@ -6,11 +6,11 @@
 class OcrCellTextSelector {
   const OcrCellTextSelector();
 
-  static final RegExp _arabic = RegExp(r'[\\u0600-\\u06FF]');
+  static final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
   static final RegExp _digits = RegExp(r'[0-9٠-٩۰-۹]');
   static final RegExp _latin = RegExp(r'[A-Za-z]');
-  static final RegExp _directionMarks = RegExp(r'[\\u200E\\u200F\\u202A-\\u202E]');
-  static final RegExp _arabicTextOnly = RegExp(r'[^\\u0600-\\u06FF\\s]');
+  static final RegExp _directionMarks = RegExp(r'[\u200E\u200F\u202A-\u202E]');
+  static final RegExp _arabicTextOnly = RegExp(r'[^\u0600-\u06FF\s]');
 
   String select({
     required String combined,
@@ -22,7 +22,7 @@ class OcrCellTextSelector {
     String englishLine = '',
   }) {
     final candidates = [combined, sparse, arabic, arabicSparse]
-         .followedBy([arabicLine])
+        .followedBy([arabicLine])
         .map(_clean)
         .where((value) => _count(_arabic, value) > 0)
         .map(_arabicOnly)
@@ -64,14 +64,14 @@ class OcrCellTextSelector {
 
   String _clean(String value) => value
       .replaceAll(_directionMarks, '')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   // Arabic item cells should not retain PSM 13's frequent trailing zeroes or
   // Latin look-alikes. Numeric-only cells never enter this branch.
   String _arabicOnly(String value) => value
       .replaceAll(_arabicTextOnly, ' ')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
   int _arabicScore(String value) {
