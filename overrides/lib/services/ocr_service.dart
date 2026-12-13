@@ -36,9 +36,9 @@ class OcrService {
       _recognize(imagePath, pageSegmentationMode: '6'),
       _recognize(imagePath, pageSegmentationMode: '11'),
       _recognize(imagePath, pageSegmentationMode: '11', language: 'ara'),
-      _recognize(imagePath, pageSegmentationMode: '7', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '13', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
+      _recognize(imagePath, pageSegmentationMode: '7', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '7', language: 'eng'),
     ]);
     return const OcrCellTextSelector().select(
@@ -47,6 +47,8 @@ class OcrService {
       arabic: candidates[2],
       arabicSparse: candidates[3],
       english: candidates[4],
+      arabicLine: candidates[5],
+      englishLine: candidates[6],
     );
   }
 
