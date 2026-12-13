@@ -170,5 +170,113 @@ class OcrService {
     return parsedCandidates.first;
   }
 
+  /// Runs both geometry-based extraction paths and selects the grid whose
+  /// row/column structure and cell contents are most consistent. Plain OCR is
+  /// used only when neither structured result is trustworthy.
+  Future<List<List<String>>> extractBestRows(
+    String imagePath, {
+    void Function(int completed, int total)? onProgress,
+  }) async {
+    final candidates = <List<List<String>>>[];
+
+    try {
+      final structured = await extractStructuredRows(
+        imagePath,
+        onProgress: onProgress,
+      );
+      if (_isStructuredCandidate(structured)) candidates.add(structured!);
+    } catch (_) {
+      // Continue to hOCR; one failed extraction path must not block the import.
+    }
+
+    try {
+      final layout = await extractLayoutRows(imagePath);
+      if (_isStructuredCandidate(layout)) candidates.add(layout!);
+    } catch (_) {
+      // Plain OCR remains the final fallback below.
+    }
+
+    if (candidates.isEmpty) {
+      return toRows(await extractText(imagePath));
+    }
+
+    candidates.sort((a, b) => _scoreRows(b).compareTo(_scoreRows(a)));
+    return candidates.first;
+  }
+
+  bool _isStructuredCandidate(List<List<String>>? rows) {
+    if (rows == null || rows.length < 2) return false;
+    final width = rows.fold<int>(
+      0,
+      (maxWidth, row) => row.length > maxWidth ? row.length : maxWidth,
+    );
+    if (width < 2) return false;
+    final consistentRows = rows.where((row) => row.length == width).length;
+    final populated = rows.fold<int>(
+      0,
+      (count, row) => count + row.where((cell) => cell.trim().isNotEmpty).length,
+    );
+    return consistentRows / rows.length >= 0.7 && populated >= 4;
+  }
+
+  int _scoreRows(List<List<String>> rows) {
+    final width = rows.fold<int>(
+      0,
+      (maxWidth, row) => row.length > maxWidth ? row.length : maxWidth,
+    );
+    final consistentRows = rows.where((row) => row.length == width).length;
+    final populated = rows.fold<int>(
+      0,
+      (count, row) => count + row.where((cell) => cell.trim().isNotEmpty).length,
+    );
+    final empty = rows.length * width - populated;
+    final firstRow = rows.first.map(_normalizeCell).join(' ');
+    const headers = [
+      'الصنف', 'اسم الصنف', 'البيان', 'الوصف', 'الكمية', 'الكميه',
+      'السعر', 'سعر الوحدة', 'العدد', 'item', 'quantity', 'price',
+    ];
+    final headerSignals = headers.where(firstRow.contains).length;
+
+    var numericCells = 0;
+    var arabicItemRows = 0;
+    for (final row in rows.skip(1)) {
+      if (row.isEmpty) continue;
+      if (RegExp(r'[\\u0600-\\u06FF]').hasMatch(row.first)) {
+        arabicItemRows++;
+      }
+      if (row.length >= 3) {
+        if (_looksNumeric(row[1])) numericCells++;
+        if (_looksNumeric(row[2])) numericCells++;
+      }
+    }
+
+    return headerSignals * 30 +
+        (consistentRows * 12) +
+        (numericCells * 15) +
+        (arabicItemRows * 8) +
+        (populated * 2) -
+        (empty * 4);
+  }
+
+  String _normalizeCell(String value) => value
+      .replaceAll(RegExp(r'[:：،,]'), '')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim()
+      .toLowerCase();
+
+  bool _looksNumeric(String value) {
+    final normalized = value
+        .replaceAll('ج.م', '')
+        .replaceAll('ج م', '')
+        .replaceAll('EGP', '')
+        .replaceAll('LE', '')
+        .replaceAll(' ', '')
+        .trim();
+    return RegExp(r'^[+\\-]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹,٬.٫]*
+}
+)
+        .hasMatch(normalized);
+  }
+
   List<List<String>> toRows(String text) => const TableTextParser().parse(text);
 }
