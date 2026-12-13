@@ -7,8 +7,9 @@ old_block = """  final horizontal = _lineRuns(analysis, horizontal: true);
   final vertical = _lineRuns(analysis, horizontal: false);
   if (horizontal.length < 2 || vertical.length < 2) return null;
 
-  final top = horizontal.first.start;
-  final bottom = horizontal.last.end;
+  final selectedHorizontal = tableSpan?.lines ?? horizontal;
+  final top = selectedHorizontal.first.start;
+  final bottom = selectedHorizontal.last.end;
   final left = vertical.first.start;
   final right = vertical.last.end;
 """
@@ -74,7 +75,7 @@ _HorizontalSpan? _dominantHorizontalSpan(
       }
     }
     if (left >= 0 && right - left >= image.width * 0.20) {
-      spans.add(_HorizontalSpan(left, right + 1));
+      spans.add(_HorizontalSpan(left, right + 1, line));
     }
   }
   if (spans.length < 3) return null;
@@ -92,16 +93,19 @@ _HorizontalSpan? _dominantHorizontalSpan(
 
   final lefts = bestGroup.map((span) => span.left).toList()..sort();
   final rights = bestGroup.map((span) => span.right).toList()..sort();
-  return _HorizontalSpan(
-    lefts[lefts.length ~/ 2],
-    rights[rights.length ~/ 2],
-  );
+  final left = lefts[lefts.length ~/ 2];
+  final right = rights[rights.length ~/ 2];
+  final selectedLines = bestGroup.map((span) => span.line).toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+  return _HorizontalSpan(left, right, null, selectedLines);
 }
 
 class _HorizontalSpan {
-  const _HorizontalSpan(this.left, this.right);
+  const _HorizontalSpan(this.left, this.right, this.line, [this.lines = const []]);
   final int left;
   final int right;
+  final _LineRun? line;
+  final List<_LineRun> lines;
 }
 
 """
