@@ -7,6 +7,7 @@ import 'package:tesseract_ocr/tesseract_ocr.dart';
 import 'image_crop_service.dart';
 import 'table_structure_detector.dart';
 import 'table_text_parser.dart';
+import 'table_column_order_normalizer.dart';
 
 class OcrService {
   final TableStructureDetector _tableDetector = TableStructureDetector();
@@ -22,14 +23,39 @@ class OcrService {
   /// A cell crop has a simpler layout than a full invoice page. PSM 6 is
   /// therefore a better first pass than automatic full-page segmentation.
   Future<String> _extractCellText(String imagePath) async {
-    final blockText = await _recognize(
-      imagePath,
-      pageSegmentationMode: '6',
-    );
-    if (blockText.trim().isNotEmpty) return blockText;
+    // PSM 6 handles multi-word cells; PSM 11 can recover isolated Arabic
+    // labels that PSM 6 sometimes misclassifies as a digit or symbol.
+    final candidates = await Future.wait([
+      _recognize(imagePath, pageSegmentationMode: '6'),
+      _recognize(imagePath, pageSegmentationMode: '11'),
+    ]);
+    return _chooseCellCandidate(candidates[0], candidates[1]);
+  }
 
-    // Sparse mode can recover short labels or isolated numbers missed by PSM 6.
-    return _recognize(imagePath, pageSegmentationMode: '11');
+  String _chooseCellCandidate(String blockText, String sparseText) {
+    final block = blockText.trim();
+    final sparse = sparseText.trim();
+    if (block.isEmpty) return sparse;
+    if (sparse.isEmpty) return block;
+
+    int arabicLetters(String value) =>
+        RegExp(r'[\u0600-\u06FF]').allMatches(value).length;
+    int digits(String value) =>
+        RegExp(r'[0-9٠-٩۰-۹]').allMatches(value).length;
+
+    final blockArabic = arabicLetters(block);
+    final sparseArabic = arabicLetters(sparse);
+    if (blockArabic != sparseArabic) {
+      return sparseArabic > blockArabic ? sparse : block;
+    }
+
+    final blockDigits = digits(block);
+    final sparseDigits = digits(sparse);
+    if (blockDigits != sparseDigits) {
+      return sparseDigits > blockDigits ? sparse : block;
+    }
+
+    return sparse.length > block.length ? sparse : block;
   }
 
   Future<String> _recognize(
@@ -111,7 +137,7 @@ class OcrService {
     if (nonEmptyCells < 2 || nonEmptyCells / totalCells < 0.08) {
       return null;
     }
-    return rows;
+    return const TableColumnOrderNormalizer().normalize(rows);
   }
 
   List<List<String>> toRows(String text) => const TableTextParser().parse(text);
