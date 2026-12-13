@@ -1,14 +1,16 @@
-/// Selects the best OCR pass for an isolated table cell.
+/// Selects the strongest OCR hypothesis for an isolated table cell.
 ///
-/// Arabic labels and numeric cells benefit from different language models:
-/// the Arabic model avoids dropping Arabic glyphs, while the English model is
-/// substantially more reliable for Western digits in many invoice fonts.
+/// Arabic item cells and Western-digit cells are scored separately. Arabic
+/// hypotheses are compared by readable Arabic word structure, not raw output
+/// length (which often rewards PSM 13's decorative-glyph hallucinations).
 class OcrCellTextSelector {
   const OcrCellTextSelector();
 
-  static final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
+  static final RegExp _arabic = RegExp(r'[\\u0600-\\u06FF]');
   static final RegExp _digits = RegExp(r'[0-9٠-٩۰-۹]');
-  static final RegExp _directionMarks = RegExp(r'[\u200E\u200F\u202A-\u202E]');
+  static final RegExp _latin = RegExp(r'[A-Za-z]');
+  static final RegExp _directionMarks = RegExp(r'[\\u200E\\u200F\\u202A-\\u202E]');
+  static final RegExp _arabicTextOnly = RegExp(r'[^\\u0600-\\u06FF\\s]');
 
   String select({
     required String combined,
@@ -17,51 +19,63 @@ class OcrCellTextSelector {
     required String arabicSparse,
     required String english,
   }) {
-    final both = _clean(combined);
-    final sparseText = _clean(sparse);
-    final arabicText = _clean(arabic);
-    final arabicSparseText = _clean(arabicSparse);
+    final candidates = [combined, sparse, arabic, arabicSparse]
+        .map(_clean)
+        .where((value) => _count(_arabic, value) > 0)
+        .map(_arabicOnly)
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+
+    if (candidates.isNotEmpty) {
+      var best = candidates.first;
+      var bestScore = _arabicScore(best);
+      for (final candidate in candidates.skip(1)) {
+        final score = _arabicScore(candidate);
+        if (score > bestScore) {
+          best = candidate;
+          bestScore = score;
+        }
+      }
+      return best;
+    }
+
+    // Quantity and price cells are best handled by the English model.
     final englishText = _clean(english);
-
-    final combinedArabic = _count(_arabic, both);
-    final sparseArabic = _count(_arabic, sparseText);
-    final arabicLetters = _count(_arabic, arabicText);
-    final sparseArabicLetters = _count(_arabic, arabicSparseText);
-
-    // When the cell is Arabic text, prefer a result actually recognized as
-    // Arabic rather than a longer Latin-looking hallucination.
-    if (arabicLetters > 0 || sparseArabicLetters > 0) {
-      final bestArabic = sparseArabicLetters > arabicLetters
-          ? arabicSparseText
-          : arabicText;
-      final bestArabicCount = sparseArabicLetters > arabicLetters
-          ? sparseArabicLetters
-          : arabicLetters;
-      if (combinedArabic >= bestArabicCount && _count(_digits, both) > 0) {
-        return both;
-      }
-      if (sparseArabic > bestArabicCount && sparseText.length > bestArabic.length) {
-        return sparseText;
-      }
-      return bestArabic;
-    }
-
-    // Numeric-only cells should use the English model, which recognizes
-    // Western invoice digits more reliably than the mixed Arabic model.
+    final combinedText = _clean(combined);
     final englishDigits = _count(_digits, englishText);
-    if (englishDigits > 0 && _count(_arabic, both) == 0) {
-      final combinedDigits = _count(_digits, both);
-      return englishDigits >= combinedDigits ? englishText : both;
+    final combinedDigits = _count(_digits, combinedText);
+    if (englishDigits > 0 && englishDigits >= combinedDigits) {
+      return englishText;
     }
-
-    if (both.isNotEmpty) return both;
+    if (combinedText.isNotEmpty) return combinedText;
+    final sparseText = _clean(sparse);
     if (sparseText.isNotEmpty) return sparseText;
+    final arabicText = _clean(arabic);
     if (arabicText.isNotEmpty) return arabicText;
     return englishText;
   }
 
-  String _clean(String value) =>
-      value.replaceAll(_directionMarks, '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  String _clean(String value) => value
+      .replaceAll(_directionMarks, '')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
+
+  // Arabic item cells should not retain PSM 13's frequent trailing zeroes or
+  // Latin look-alikes. Numeric-only cells never enter this branch.
+  String _arabicOnly(String value) => value
+      .replaceAll(_arabicTextOnly, ' ')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
+
+  int _arabicScore(String value) {
+    final letters = _count(_arabic, value);
+    final words = value.split(' ').where((word) => word.isNotEmpty).length;
+    final digits = _count(_digits, value);
+    final latin = _count(_latin, value);
+    // Prefer compact, coherent item labels; penalize fragmented hallucinations.
+    final fragmentationPenalty = words > 3 ? (words - 3) * 8 : 0;
+    return letters * 2 + words * 7 - digits * 8 - latin * 8 - fragmentationPenalty;
+  }
 
   int _count(RegExp expression, String value) =>
       expression.allMatches(value).length;
