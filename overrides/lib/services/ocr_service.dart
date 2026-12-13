@@ -31,11 +31,17 @@ class OcrService {
     // The latter recovers decorative item labels that block/line modes miss.
     final tempDirectory = await Directory.systemTemp.createTemp('ocr_cell_');
     String? optimizedPath;
+    String? adaptivePath;
     try {
       try {
         optimizedPath = await _createOtsuCellCopy(imagePath, tempDirectory);
       } catch (_) {
-        // Keep the original seven-pass route if image enhancement fails.
+        // Keep the original seven-pass route if Otsu enhancement fails.
+      }
+      try {
+        adaptivePath = await _createAdaptiveCellCopy(imagePath, tempDirectory);
+      } catch (_) {
+        // Keep the other OCR hypotheses if adaptive enhancement fails.
       }
       final futures = <Future<String>>[
         _recognize(imagePath, pageSegmentationMode: '6'),
@@ -53,6 +59,13 @@ class OcrService {
           language: 'ara',
         ));
       }
+      if (adaptivePath != null) {
+        futures.add(_recognize(
+          adaptivePath,
+          pageSegmentationMode: '7',
+          language: 'ara',
+        ));
+      }
       final candidates = await Future.wait(futures);
       return const OcrCellTextSelector().select(
         combined: candidates[0],
@@ -63,6 +76,7 @@ class OcrService {
         arabicLine: candidates[5],
         englishLine: candidates[6],
         arabicAuto: candidates.length > 7 ? candidates[7] : '',
+        arabicAdaptive: candidates.length > 8 ? candidates[8] : '',
       );
     } finally {
       try {
@@ -130,6 +144,65 @@ class OcrService {
       }
     }
     final output = File(tempDirectory.path + '/cell-otsu.png');
+    await output.writeAsBytes(img.encodePng(binary));
+    return output.path;
+  }
+
+  /// Local-mean thresholding keeps thin Arabic strokes visible when Otsu
+  /// collapses connected letters or decorative dots into the background.
+  Future<String> _createAdaptiveCellCopy(
+    String sourcePath,
+    Directory tempDirectory,
+  ) async {
+    final source = img.decodeImage(await File(sourcePath).readAsBytes());
+    if (source == null) throw const FormatException('Unable to decode OCR cell.');
+    final gray = img.grayscale(source);
+    final scaled = img.copyResize(
+      gray,
+      width: source.width * 3,
+      height: source.height * 3,
+      interpolation: img.Interpolation.cubic,
+    );
+    final width = scaled.width;
+    final height = scaled.height;
+    final stride = width + 1;
+    final integral = List<int>.filled((width + 1) * (height + 1), 0);
+    for (var y = 0; y < height; y++) {
+      var rowSum = 0;
+      for (var x = 0; x < width; x++) {
+        final pixel = scaled.getPixel(x, y);
+        final value = (0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b)
+            .round()
+            .clamp(0, 255)
+            .toInt();
+        rowSum += value;
+        integral[(y + 1) * stride + x + 1] =
+            integral[y * stride + x + 1] + rowSum;
+      }
+    }
+
+    const radius = 15;
+    const offset = 11;
+    final binary = img.Image(width: width, height: height);
+    for (var y = 0; y < height; y++) {
+      final top = math.max(0, y - radius);
+      final bottom = math.min(height - 1, y + radius);
+      for (var x = 0; x < width; x++) {
+        final left = math.max(0, x - radius);
+        final right = math.min(width - 1, x + radius);
+        final sum = integral[(bottom + 1) * stride + right + 1] -
+            integral[top * stride + right + 1] -
+            integral[(bottom + 1) * stride + left] +
+            integral[top * stride + left];
+        final area = (right - left + 1) * (bottom - top + 1);
+        final mean = sum / area;
+        final pixel = scaled.getPixel(x, y);
+        final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
+        final shade = luminance < mean - offset ? 0 : 255;
+        binary.setPixel(x, y, img.ColorRgb8(shade, shade, shade));
+      }
+    }
+    final output = File(tempDirectory.path + '/cell-adaptive.png');
     await output.writeAsBytes(img.encodePng(binary));
     return output.path;
   }
