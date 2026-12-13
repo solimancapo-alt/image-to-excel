@@ -92,7 +92,7 @@ class OcrService {
 
         try {
           final raw = await _extractCellText(cropPath);
-          final value = raw.replaceAll(RegExp(r'\\s+'), ' ').trim();
+          final value = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
           values.add(value);
           if (value.isNotEmpty) nonEmptyCells++;
         } finally {
