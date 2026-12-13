@@ -31,6 +31,28 @@ void main() {
     ]);
   });
 
+  test('reconstructs three stable columns without a recognized header', () {
+    const hocr = '''
+      <span class='ocr_line' title='bbox 10 10 250 30'>
+        <span class='ocrx_word' title='bbox 20 10 45 30'>120</span>
+        <span class='ocrx_word' title='bbox 100 10 115 30'>5</span>
+        <span class='ocrx_word' title='bbox 180 10 200 30'>فاخر</span>
+        <span class='ocrx_word' title='bbox 216 10 240 30'>أرز</span>
+      </span>
+      <span class='ocr_line' title='bbox 10 40 250 60'>
+        <span class='ocrx_word' title='bbox 20 40 45 60'>80</span>
+        <span class='ocrx_word' title='bbox 100 40 115 60'>2</span>
+        <span class='ocrx_word' title='bbox 180 40 205 60'>أبيض</span>
+        <span class='ocrx_word' title='bbox 220 40 245 60'>سكر</span>
+      </span>
+    ''';
+
+    expect(parser.parse(hocr), [
+      ['أرز فاخر', '5', '120'],
+      ['سكر أبيض', '2', '80'],
+    ]);
+  });
+
   test('returns an empty grid when hOCR has no word bounding boxes', () {
     expect(
       parser.parse('<html><body><span class="ocr_line">فاتورة</span></body></html>'),
