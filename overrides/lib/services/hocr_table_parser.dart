@@ -1,13 +1,19 @@
 /// Rebuilds invoice rows from Tesseract hOCR word coordinates.
 ///
-/// Unlike plain OCR text, hOCR keeps each recognized word's bounding box.
-/// Words are grouped by vertical position, then separated into cells only when
-/// the horizontal gap is substantially larger than an ordinary word gap.
+/// hOCR preserves Tesseract's line grouping and each word's bounding box.
+/// Lines are kept intact, words are ordered right-to-left, and wide horizontal
+/// gaps are used as conservative hints for cell boundaries.
 class HocrTableParser {
   const HocrTableParser();
 
-  static final RegExp _spanOpen = RegExp(r'<span\b([^>]*)>', caseSensitive: false);
-  static final RegExp _wordClass = RegExp(r'\bocrx_word\b', caseSensitive: false);
+  static final RegExp _spanOpen =
+      RegExp(r'<span\b([^>]*)>', caseSensitive: false);
+  static final RegExp _spanToken =
+      RegExp(r'</?span\b[^>]*>', caseSensitive: false);
+  static final RegExp _lineClass =
+      RegExp(r'\bocr_line\b', caseSensitive: false);
+  static final RegExp _wordClass =
+      RegExp(r'\bocrx_word\b', caseSensitive: false);
   static final RegExp _title = RegExp(
     r'''\btitle\s*=\s*["']([^"']*)["']''',
     caseSensitive: false,
@@ -18,43 +24,36 @@ class HocrTableParser {
   );
   static final RegExp _tag = RegExp(r'<[^>]+>');
   static final RegExp _spaces = RegExp(r'\s+');
+  static final RegExp _punctuationOnly = RegExp(r'^[|:;,.ـ\-]+$');
 
   List<List<String>> parse(String hocr) {
-    final words = _readWords(hocr);
-    if (words.isEmpty) return const <List<String>>[];
-
-    final heights = words.map((word) => word.bottom - word.top).toList()
-      ..sort();
-    final medianHeight = heights[heights.length ~/ 2].toDouble();
-    final lineTolerance = _max(5, medianHeight * 0.62);
-    final cellGap = _max(14, medianHeight * 1.35);
-
-    words.sort((a, b) {
-      final vertical = a.centerY.compareTo(b.centerY);
-      return vertical != 0 ? vertical : b.left.compareTo(a.left);
-    });
-
-    final lines = <_HocrLine>[];
-    for (final word in words) {
-      if (lines.isEmpty ||
-          (word.centerY - lines.last.centerY).abs() > lineTolerance) {
-        lines.add(_HocrLine()..add(word));
-      } else {
-        lines.last.add(word);
-      }
-    }
-
     final rows = <List<String>>[];
-    for (final line in lines) {
-      final ordered = line.words.toList()
-        ..sort((a, b) => b.centerX.compareTo(a.centerX));
+    for (final opening in _spanOpen.allMatches(hocr)) {
+      final attributes = opening.group(1) ?? '';
+      if (!_lineClass.hasMatch(attributes)) continue;
+
+      final closing = _findMatchingSpanClose(hocr, opening.end);
+      if (closing < 0) continue;
+
+      final lineMarkup = hocr.substring(opening.end, closing);
+      final words = _readWords(lineMarkup)
+        ..removeWhere((word) => _punctuationOnly.hasMatch(word.text));
+      if (words.isEmpty) continue;
+
+      words.sort((a, b) => b.centerX.compareTo(a.centerX));
+      final heights = words.map((word) => word.bottom - word.top).toList()
+        ..sort();
+      final medianHeight = heights[heights.length ~/ 2].toDouble();
+      // Arabic words within one cell usually have a small gap. Adjacent
+      // invoice columns can be close, so use a deliberately small threshold.
+      final cellGap = _max(10, medianHeight * 0.15);
+
       final cells = <String>[];
       final current = <String>[];
-
-      for (var index = 0; index < ordered.length; index++) {
-        final word = ordered[index];
+      for (var index = 0; index < words.length; index++) {
+        final word = words[index];
         if (current.isNotEmpty) {
-          final previous = ordered[index - 1];
+          final previous = words[index - 1];
           final gap = previous.left - word.right;
           if (gap > cellGap) {
             cells.add(_joinWords(current));
@@ -66,13 +65,26 @@ class HocrTableParser {
       if (current.isNotEmpty) cells.add(_joinWords(current));
       if (cells.any((cell) => cell.isNotEmpty)) rows.add(cells);
     }
-
     return rows;
   }
 
-  List<_HocrWord> _readWords(String hocr) {
+  int _findMatchingSpanClose(String source, int start) {
+    var depth = 1;
+    for (final token in _spanToken.allMatches(source, start)) {
+      final value = token.group(0) ?? '';
+      if (value.startsWith('</')) {
+        depth--;
+        if (depth == 0) return token.start;
+      } else {
+        depth++;
+      }
+    }
+    return -1;
+  }
+
+  List<_HocrWord> _readWords(String markup) {
     final words = <_HocrWord>[];
-    for (final opening in _spanOpen.allMatches(hocr)) {
+    for (final opening in _spanOpen.allMatches(markup)) {
       final attributes = opening.group(1) ?? '';
       if (!_wordClass.hasMatch(attributes)) continue;
 
@@ -81,10 +93,9 @@ class HocrTableParser {
       final bounds = _bbox.firstMatch(title);
       if (bounds == null) continue;
 
-      final closing = hocr.indexOf('</span>', opening.end);
+      final closing = markup.indexOf('</span>', opening.end);
       if (closing < 0) continue;
-      final rawText = hocr.substring(opening.end, closing);
-      final text = _decodeText(rawText);
+      final text = _decodeText(markup.substring(opening.end, closing));
       if (text.isEmpty) continue;
 
       final left = int.parse(bounds.group(1)!);
@@ -122,15 +133,6 @@ class HocrTableParser {
   double _max(double a, double b) => a > b ? a : b;
 }
 
-class _HocrLine {
-  final List<_HocrWord> words = <_HocrWord>[];
-
-  double get centerY =>
-      words.fold<double>(0, (sum, word) => sum + word.centerY) / words.length;
-
-  void add(_HocrWord word) => words.add(word);
-}
-
 class _HocrWord {
   const _HocrWord({
     required this.text,
@@ -147,5 +149,4 @@ class _HocrWord {
   final int bottom;
 
   double get centerX => (left + right) / 2;
-  double get centerY => (top + bottom) / 2;
 }
