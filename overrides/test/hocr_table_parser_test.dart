@@ -1,0 +1,44 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_to_excel/services/hocr_table_parser.dart';
+
+void main() {
+  const parser = HocrTableParser();
+
+  test('rebuilds RTL table cells from hOCR word coordinates', () {
+    const hocr = '''
+      <span class='ocr_line' title='bbox 10 10 270 30'>
+        <span class='ocrx_word' title='bbox 20 10 60 30; x_wconf 96'>السعر</span>
+        <span class='ocrx_word' title='bbox 100 10 145 30; x_wconf 95'>الكمية</span>
+        <span class='ocrx_word' title='bbox 200 10 245 30; x_wconf 94'>الصنف</span>
+      </span>
+      <span class='ocr_line' title='bbox 10 40 270 60'>
+        <span class='ocrx_word' title='bbox 20 40 45 60; x_wconf 96'>120</span>
+        <span class='ocrx_word' title='bbox 110 40 125 60; x_wconf 95'>5</span>
+        <span class='ocrx_word' title='bbox 200 40 225 60; x_wconf 94'>فاخر</span>
+        <span class='ocrx_word' title='bbox 230 40 260 60; x_wconf 93'>أرز</span>
+      </span>
+    ''';
+
+    expect(parser.parse(hocr), [
+      ['الصنف', 'الكمية', 'السعر'],
+      ['أرز فاخر', '5', '120'],
+    ]);
+  });
+
+  test('returns an empty grid when hOCR has no word bounding boxes', () {
+    expect(
+      parser.parse('<html><body><span class="ocr_line">فاتورة</span></body></html>'),
+      isEmpty,
+    );
+  });
+
+  test('does not split adjacent words inside a cell', () {
+    const hocr = '''
+      <span class='ocrx_word' title='bbox 100 10 135 30'>أرز</span>
+      <span class='ocrx_word' title='bbox 140 10 180 30'>فاخر</span>
+    ''';
+    expect(parser.parse(hocr), [
+      ['فاخر أرز'],
+    ]);
+  });
+}
