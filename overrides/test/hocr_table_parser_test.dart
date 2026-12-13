@@ -34,8 +34,10 @@ void main() {
 
   test('does not split adjacent words inside a cell', () {
     const hocr = '''
-      <span class='ocrx_word' title='bbox 100 10 135 30'>أرز</span>
-      <span class='ocrx_word' title='bbox 140 10 180 30'>فاخر</span>
+      <span class='ocr_line' title='bbox 90 10 190 30'>
+        <span class='ocrx_word' title='bbox 100 10 135 30'>أرز</span>
+        <span class='ocrx_word' title='bbox 140 10 180 30'>فاخر</span>
+      </span>
     ''';
     expect(parser.parse(hocr), [
       ['فاخر أرز'],
