@@ -43,14 +43,17 @@ def prop_escape(value: str) -> str:
 
 
 def main() -> None:
-    missing = [name for name in REQUIRED if not os.environ.get(name)]
+    # GitHub Secrets pasted from text files may contain terminal CR/LF characters.
+    # Normalize only surrounding whitespace; never print secret values.
+    secrets = {name: os.environ.get(name, "").strip() for name in REQUIRED}
+    missing = [name for name, value in secrets.items() if not value]
     if missing:
         fail("missing required GitHub Actions secrets: " + ", ".join(missing))
 
     if not APP.is_dir():
         fail("android/app was not generated.")
 
-    encoded = re.sub(r"\s+", "", os.environ["ANDROID_KEYSTORE_BASE64"])
+    encoded = re.sub(r"\s+", "", secrets["ANDROID_KEYSTORE_BASE64"])
     try:
         keystore_bytes = base64.b64decode(encoded, validate=True)
     except Exception as exc:
@@ -65,7 +68,7 @@ def main() -> None:
     store_check = subprocess.run(
         [
             "keytool", "-list", "-keystore", str(KEYSTORE),
-            "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
+            "-storepass", secrets["ANDROID_KEYSTORE_PASSWORD"],
         ],
         capture_output=True,
         text=True,
@@ -84,7 +87,7 @@ def main() -> None:
         [
             "keytool", "-list", "-keystore", str(KEYSTORE),
             "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
-            "-alias", os.environ["ANDROID_KEY_ALIAS"],
+            "-alias", secrets["ANDROID_KEY_ALIAS"],
         ],
         capture_output=True,
         text=True,
@@ -106,7 +109,7 @@ def main() -> None:
                 "-keystore", str(KEYSTORE),
                 "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
                 "-alias", os.environ["ANDROID_KEY_ALIAS"],
-                "-keypass", os.environ["ANDROID_KEY_PASSWORD"],
+                "-keypass", secrets["ANDROID_KEY_PASSWORD"],
                 "-file", str(request_file),
             ],
             capture_output=True,
