@@ -24,17 +24,18 @@ class InvoiceTotalsCheck {
 
   String get message {
     if (matchesSumOfAmounts) {
-      return 'الإجمالي مطابق لمجموع مبالغ الصفوف: \${_format(sumOfAmounts)}';
+      return 'الإجمالي مطابق لمجموع مبالغ الصفوف: ' + _format(sumOfAmounts);
     }
     if (matchesQuantityTimesAmount) {
-      return 'الإجمالي مطابق لمجموع الكمية × السعر: \${_format(sumOfQuantityTimesAmount!)}';
+      return 'الإجمالي مطابق لمجموع الكمية × السعر: ' +
+          _format(sumOfQuantityTimesAmount!);
     }
     final productTotal = sumOfQuantityTimesAmount == null
         ? 'غير متاح'
         : _format(sumOfQuantityTimesAmount!);
-    return 'مراجعة الإجمالي: المكتوب \${_format(declaredTotal)}، '
-        'مجموع الأسعار \${_format(sumOfAmounts)}، '
-        'ومجموع الكمية × السعر $productTotal.';
+    return 'مراجعة الإجمالي: المكتوب ' + _format(declaredTotal) + '، ' +
+        'مجموع الأسعار ' + _format(sumOfAmounts) + '، ' +
+        'ومجموع الكمية × السعر ' + productTotal + '.';
   }
 
   String _format(double value) =>
