@@ -48,7 +48,7 @@ def main() -> None:
     if not APP.is_dir():
         fail("android/app was not generated.")
 
-    encoded = re.sub(r"\\s+", "", os.environ["ANDROID_KEYSTORE_BASE64"])
+    encoded = re.sub(r"\s+", "", os.environ["ANDROID_KEYSTORE_BASE64"])
     try:
         keystore_bytes = base64.b64decode(encoded, validate=True)
     except Exception as exc:
@@ -76,37 +76,36 @@ def main() -> None:
     if kts.is_file():
         path = kts
         source = path.read_text(encoding="utf-8")
-        if "signingProperties" in source or "create(\"release\")" in source:
+        if "signingProperties" in source or 'create("release")' in source:
             fail("release signing configuration already exists; refusing to duplicate it.")
-        android_anchor = re.search(r"(?m)^android\\s*\\{", source)
-        build_types_anchor = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
-        if not android_anchor or not build_types_anchor:
-            fail("could not safely locate android/buildTypes blocks in build.gradle.kts.")
+        android_anchor = re.search(r"(?m)^android\s*\{", source)
+        if not android_anchor:
+            fail("could not safely locate the android block in build.gradle.kts.")
         loader = (
-            'val signingProperties = java.util.Properties()\\n'
-            'val signingPropertiesFile = rootProject.file("key.properties")\\n'
-            'if (signingPropertiesFile.exists()) {\\n'
-            '    signingProperties.load(java.io.FileInputStream(signingPropertiesFile))\\n'
-            '}\\n\\n'
+            'val signingProperties = java.util.Properties()\n'
+            'val signingPropertiesFile = rootProject.file("key.properties")\n'
+            'if (signingPropertiesFile.exists()) {\n'
+            '    signingProperties.load(java.io.FileInputStream(signingPropertiesFile))\n'
+            '}\n\n'
         )
         source = source[:android_anchor.start()] + loader + source[android_anchor.start():]
-        # Re-find after adding the loader.
-        match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
-        assert match is not None
+        match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
+        if not match:
+            fail("could not safely locate buildTypes in build.gradle.kts.")
         indent = match.group(1)
         signing = (
-            f'{indent}signingConfigs {{\\n'
-            f'{indent}    create("release") {{\\n'
-            f'{indent}        keyAlias = signingProperties.getProperty("keyAlias")\\n'
-            f'{indent}        keyPassword = signingProperties.getProperty("keyPassword")\\n'
-            f'{indent}        storeFile = file(signingProperties.getProperty("storeFile"))\\n'
-            f'{indent}        storePassword = signingProperties.getProperty("storePassword")\\n'
-            f'{indent}    }}\\n'
-            f'{indent}}}\\n'
+            f'{indent}signingConfigs {{\n'
+            f'{indent}    create("release") {{\n'
+            f'{indent}        keyAlias = signingProperties.getProperty("keyAlias")\n'
+            f'{indent}        keyPassword = signingProperties.getProperty("keyPassword")\n'
+            f'{indent}        storeFile = file(signingProperties.getProperty("storeFile"))\n'
+            f'{indent}        storePassword = signingProperties.getProperty("storePassword")\n'
+            f'{indent}    }}\n'
+            f'{indent}}}\n'
         )
         source = source[:match.start()] + signing + source[match.start():]
         source, count = re.subn(
-            r'signingConfig\\s*=\\s*signingConfigs\\.(?:debug|getByName\\("debug"\\))',
+            r'signingConfig\s*=\s*signingConfigs\.(?:debug|getByName\("debug"\))',
             'signingConfig = signingConfigs.getByName("release")',
             source,
             count=1,
@@ -114,36 +113,36 @@ def main() -> None:
     elif groovy.is_file():
         path = groovy
         source = path.read_text(encoding="utf-8")
-        if "signingProperties" in source or re.search(r"signingConfigs\\s*\\{\\s*release", source):
+        if "signingProperties" in source or re.search(r"signingConfigs\s*\{\s*release", source):
             fail("release signing configuration already exists; refusing to duplicate it.")
-        android_anchor = re.search(r"(?m)^android\\s*\\{", source)
-        build_types_anchor = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
-        if not android_anchor or not build_types_anchor:
-            fail("could not safely locate android/buildTypes blocks in build.gradle.")
+        android_anchor = re.search(r"(?m)^android\s*\{", source)
+        if not android_anchor:
+            fail("could not safely locate the android block in build.gradle.")
         loader = (
-            "def signingProperties = new java.util.Properties()\\n"
-            "def signingPropertiesFile = rootProject.file('key.properties')\\n"
-            "if (signingPropertiesFile.exists()) {\\n"
-            "    signingProperties.load(new java.io.FileInputStream(signingPropertiesFile))\\n"
-            "}\\n\\n"
+            "def signingProperties = new java.util.Properties()\n"
+            "def signingPropertiesFile = rootProject.file('key.properties')\n"
+            "if (signingPropertiesFile.exists()) {\n"
+            "    signingProperties.load(new java.io.FileInputStream(signingPropertiesFile))\n"
+            "}\n\n"
         )
         source = source[:android_anchor.start()] + loader + source[android_anchor.start():]
-        match = re.search(r"(?m)^(\\s*)buildTypes\\s*\\{", source)
-        assert match is not None
+        match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
+        if not match:
+            fail("could not safely locate buildTypes in build.gradle.")
         indent = match.group(1)
         signing = (
-            f"{indent}signingConfigs {{\\n"
-            f"{indent}    release {{\\n"
-            f"{indent}        keyAlias signingProperties['keyAlias']\\n"
-            f"{indent}        keyPassword signingProperties['keyPassword']\\n"
-            f"{indent}        storeFile file(signingProperties['storeFile'])\\n"
-            f"{indent}        storePassword signingProperties['storePassword']\\n"
-            f"{indent}    }}\\n"
-            f"{indent}}}\\n"
+            f"{indent}signingConfigs {{\n"
+            f"{indent}    release {{\n"
+            f"{indent}        keyAlias signingProperties['keyAlias']\n"
+            f"{indent}        keyPassword signingProperties['keyPassword']\n"
+            f"{indent}        storeFile file(signingProperties['storeFile'])\n"
+            f"{indent}        storePassword signingProperties['storePassword']\n"
+            f"{indent}    }}\n"
+            f"{indent}}}\n"
         )
         source = source[:match.start()] + signing + source[match.start():]
         source, count = re.subn(
-            r"signingConfig\\s*(?:=\\s*)?signingConfigs\\.debug",
+            r"signingConfig\s*(?:=\s*)?signingConfigs\.debug",
             "signingConfig signingConfigs.release",
             source,
             count=1,
