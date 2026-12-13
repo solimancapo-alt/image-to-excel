@@ -58,6 +58,33 @@ void main() {
     );
   });
 
+  test('exports multiple invoice images into separate worksheets', () async {
+    final bytes = await service.buildWorkbookBytes(<ExtractedDocument>[
+      document(<List<String>>[
+        <String>['الصنف', 'الكمية', 'السعر'],
+        <String>['أرز فاخر', '5', '120'],
+      ], title: 'فاتورة'),
+      document(<List<String>>[
+        <String>['الصنف', 'الكمية', 'السعر'],
+        <String>['سكر أبيض', '2', '80'],
+      ], title: 'فاتورة'),
+    ]);
+
+    final decoded = Excel.decodeBytes(bytes);
+    expect(decoded.tables.keys, contains('فاتورة'));
+    expect(decoded.tables.keys, contains('فاتورة_2'));
+    expect(
+      (decoded['فاتورة'].cell(CellIndex.indexByString('A2')).value
+          as TextCellValue).value.text,
+      contains('أرز فاخر'),
+    );
+    expect(
+      (decoded['فاتورة_2'].cell(CellIndex.indexByString('C2')).value
+          as TextCellValue).value.text,
+      contains('80'),
+    );
+  });
+
   test('skips empty OCR placeholder documents but keeps valid sheets', () async {
     final bytes = await service.buildWorkbookBytes(<ExtractedDocument>[
       document(<List<String>>[
