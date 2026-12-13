@@ -99,13 +99,13 @@ def main() -> None:
         fail("the JKS opened, but its entries could not be inspected.")
 
     entry_blocks = re.findall(
-        r"(?ms)^Alias name:\\s*(.*?)\\s*\\n((?:(?!^Alias name:).*(?:\\n|$))*)",
+        r"(?ms)^Alias name:\s*(.*?)\s*\n((?:(?!^Alias name:).*(?:\n|$))*)",
         alias_listing.stdout,
     )
     private_aliases = [
         alias.strip()
         for alias, details in entry_blocks
-        if re.search(r"(?m)^Entry type:\\s*PrivateKeyEntry\\s*$", details)
+        if re.search(r"(?m)^Entry type:\s*PrivateKeyEntry\s*$", details)
     ]
     configured_alias = secrets["ANDROID_KEY_ALIAS"]
     if configured_alias not in private_aliases:
@@ -128,8 +128,8 @@ def main() -> None:
             [
                 "keytool", "-certreq", "-noprompt",
                 "-keystore", str(KEYSTORE),
-                "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
-                "-alias", os.environ["ANDROID_KEY_ALIAS"],
+                "-storepass", secrets["ANDROID_KEYSTORE_PASSWORD"],
+                "-alias", secrets["ANDROID_KEY_ALIAS"],
                 "-keypass", secrets["ANDROID_KEY_PASSWORD"],
                 "-file", str(request_file),
             ],
@@ -146,9 +146,9 @@ def main() -> None:
             )
 
     values = {
-        "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+        "storePassword": secrets["ANDROID_KEYSTORE_PASSWORD"],
         "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
-        "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+        "keyAlias": secrets["ANDROID_KEY_ALIAS"],
         "storeFile": "release-key.jks",
     }
     PROPERTIES.write_text(
