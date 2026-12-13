@@ -192,7 +192,7 @@ class HocrTableParser {
     if (cells.length < 3) return false;
     final quantity = _normalizeNumber(cells[cells.length - 2].text);
     final price = _normalizeNumber(cells.last.text);
-    return _numericCell.hasMatch(quantity) && _numericCell.hasMatch(price);
+    return _isNumericCell(quantity) && _isNumericCell(price);
   }
 
   String _normalizeNumber(String value) => value
@@ -205,7 +205,20 @@ class HocrTableParser {
       .replaceAll(RegExp(r'[^0-9+\-.,]'), '')
       .trim();
 
-  static final RegExp _numericCell = RegExp(r'^[+\-]?[0-9][0-9, .]*  int _findMatchingSpanClose(String source, int start) {
+  static final RegExp _numericCell = RegExp(r'^[+\-]?[0-9][0-9, .]*');
+
+  String _normalize(String value) => value
+      .replaceAll(RegExp(r'[:：،,]'), '')
+      .replaceAll(_spaces, ' ')
+      .trim()
+      .toLowerCase();
+
+  bool _isNumericCell(String value) {
+    final match = _numericCell.firstMatch(value);
+    return match != null && match.group(0) == value;
+  }
+
+  int _findMatchingSpanClose(String source, int start) {
     var depth = 1;
     for (final token in _spanToken.allMatches(source, start)) {
       final value = token.group(0) ?? '';
