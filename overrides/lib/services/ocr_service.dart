@@ -36,8 +36,10 @@ class OcrService {
       _recognize(imagePath, pageSegmentationMode: '6'),
       _recognize(imagePath, pageSegmentationMode: '11'),
       _recognize(imagePath, pageSegmentationMode: '11', language: 'ara'),
+      _recognize(imagePath, pageSegmentationMode: '7', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '13', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
+      _recognize(imagePath, pageSegmentationMode: '7', language: 'eng'),
     ]);
     return const OcrCellTextSelector().select(
       combined: candidates[0],
@@ -94,8 +96,8 @@ class OcrService {
         final right = detection.verticalBoundaries[column + 1];
         final top = detection.horizontalBoundaries[row];
         final bottom = detection.horizontalBoundaries[row + 1];
-        final insetX = math.min((right - left) * 0.08, 0.012).toDouble();
-        final insetY = math.min((bottom - top) * 0.12, 0.015).toDouble();
+        final insetX = math.min((right - left) * 0.025, 0.004).toDouble();
+        final insetY = math.min((bottom - top) * 0.035, 0.006).toDouble();
 
         final cropPath = await _cropService.createCroppedCopy(
           imagePath,
