@@ -7,9 +7,8 @@ old_block = """  final horizontal = _lineRuns(analysis, horizontal: true);
   final vertical = _lineRuns(analysis, horizontal: false);
   if (horizontal.length < 2 || vertical.length < 2) return null;
 
-  final selectedHorizontal = tableSpan?.lines ?? horizontal;
-  final top = selectedHorizontal.first.start;
-  final bottom = selectedHorizontal.last.end;
+  final top = horizontal.first.start;
+  final bottom = horizontal.last.end;
   final left = vertical.first.start;
   final right = vertical.last.end;
 """
@@ -17,10 +16,10 @@ new_block = """  final horizontal = _lineRuns(analysis, horizontal: true);
   final vertical = _lineRuns(analysis, horizontal: false);
   if (horizontal.length < 2 || vertical.length < 2) return null;
 
-  // A page border can be stronger than the table border, while a blue or
-  // anti-aliased table edge may fall just below the full-height threshold.
-  // Repeated horizontal rules reveal the table's true left/right extent.
+  // Repeated horizontal rules reveal the actual table extent and keep a
+  // decorative page frame from being mistaken for the table's outer cells.
   final tableSpan = _dominantHorizontalSpan(analysis, horizontal);
+  final selectedHorizontal = tableSpan?.lines ?? horizontal;
   final selectedVertical = <_LineRun>[];
   if (tableSpan != null) {
     selectedVertical.add(_LineRun(tableSpan.left, tableSpan.left + 1, 1));
@@ -35,27 +34,47 @@ new_block = """  final horizontal = _lineRuns(analysis, horizontal: true);
   } else {
     selectedVertical.addAll(vertical);
   }
-  if (selectedVertical.length < 2) return null;
+  if (selectedVertical.length < 2 || selectedHorizontal.length < 2) return null;
 
-  final top = horizontal.first.start;
-  final bottom = horizontal.last.end;
+  final top = selectedHorizontal.first.start;
+  final bottom = selectedHorizontal.last.end;
   final left = selectedVertical.first.start;
   final right = selectedVertical.last.end;
 """
 if old_block not in source:
     raise SystemExit("Table detector anchor not found; no changes made.")
 source = source.replace(old_block, new_block, 1)
+
+old_vertical = """  final verticalBoundaries = vertical
+      .map((line) => ((line.start + line.end) / 2) / analysis.width)
+      .toList(growable: false);
+"""
+new_vertical = """  final verticalBoundaries = selectedVertical
+      .map((line) => ((line.start + line.end) / 2) / analysis.width)
+      .toList(growable: false);
+"""
+if old_vertical not in source:
+    raise SystemExit("Vertical boundary anchor not found; no changes made.")
+source = source.replace(old_vertical, new_vertical, 1)
+
+old_horizontal = """  final horizontalBoundaries = horizontal
+      .map((line) => ((line.start + line.end) / 2) / analysis.height)
+      .toList(growable: false);
+"""
+new_horizontal = """  final horizontalBoundaries = selectedHorizontal
+      .map((line) => ((line.start + line.end) / 2) / analysis.height)
+      .toList(growable: false);
+"""
+if old_horizontal not in source:
+    raise SystemExit("Horizontal boundary anchor not found; no changes made.")
+source = source.replace(old_horizontal, new_horizontal, 1)
+
 source = source.replace(
-    """  final verticalBoundaries = vertical
-      .map((line) => ((line.start + line.end) / 2) / analysis.width)
-      .toList(growable: false);
-""",
-    """  final verticalBoundaries = selectedVertical
-      .map((line) => ((line.start + line.end) / 2) / analysis.width)
-      .toList(growable: false);
-""",
+    "    horizontalLineCount: horizontal.length,",
+    "    horizontalLineCount: selectedHorizontal.length,",
     1,
 )
+
 helper = """
 _HorizontalSpan? _dominantHorizontalSpan(
   img.Image image,
@@ -97,14 +116,13 @@ _HorizontalSpan? _dominantHorizontalSpan(
   final right = rights[rights.length ~/ 2];
   final selectedLines = bestGroup.map((span) => span.line!).toList()
     ..sort((a, b) => a.start.compareTo(b.start));
-  return _HorizontalSpan(left, right, null, selectedLines);
+  return _HorizontalSpan(left, right, selectedLines);
 }
 
 class _HorizontalSpan {
-  const _HorizontalSpan(this.left, this.right, this.line, [this.lines = const []]);
+  const _HorizontalSpan(this.left, this.right, this.lines);
   final int left;
   final int right;
-  final _LineRun? line;
   final List<_LineRun> lines;
 }
 
@@ -114,4 +132,4 @@ if marker not in source:
     raise SystemExit("Line-run declaration anchor not found; no changes made.")
 source = source.replace(marker, helper + marker, 1)
 path.write_text(source, encoding="utf-8")
-print("Updated table detection to infer table edges from repeated horizontal rules.")
+print("Updated table detection to isolate repeated invoice grid rules.")
