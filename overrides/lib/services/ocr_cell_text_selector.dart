@@ -37,7 +37,7 @@ class OcrCellTextSelector {
       final bestArabicCount = sparseArabicLetters > arabicLetters
           ? sparseArabicLetters
           : arabicLetters;
-      if (combinedArabic > bestArabicCount && _count(_digits, both) > 0) {
+      if (combinedArabic >= bestArabicCount && _count(_digits, both) > 0) {
         return both;
       }
       if (sparseArabic > bestArabicCount && sparseText.length > bestArabic.length) {
