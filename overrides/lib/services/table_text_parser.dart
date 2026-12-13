@@ -1,8 +1,8 @@
 /// Converts OCR text into a conservative, editable grid.
 ///
-/// Tesseract's plain-text output does not expose word coordinates. This parser
-/// uses explicit separators first, then common invoice headers and numeric
-/// tails as lightweight layout hints. Ambiguous prose stays in one cell.
+/// Plain-text OCR does not expose word coordinates. This parser therefore
+/// prefers explicit separators, then repeated spacing and known invoice
+/// headers, and finally a numeric tail. Ambiguous prose stays in one cell.
 class TableTextParser {
   const TableTextParser();
 
@@ -12,6 +12,10 @@ class TableTextParser {
     'العدد', 'السعر', 'الخصم', 'التاريخ', 'رقم', 'quantity', 'unit price',
     'total', 'amount', 'price', 'item', 'description', 'date', 'qty',
   ];
+
+  static const Set<String> _currencyTokens = <String>{
+    'ج.م', 'ج م', 'جم', 'جنيه', 'جنيهات', 'egp', 'le', 'ر.س', 'رس',
+  };
 
   List<List<String>> parse(String text) {
     final normalized = text
@@ -24,25 +28,31 @@ class TableTextParser {
       final line = rawLine.trim();
       if (line.isEmpty) continue;
 
-      List<String> cells;
-      if (line.contains('\t') || line.contains('|')) {
-        cells = line
-            .replaceAll(RegExp(r'^\|+|\|+$'), '')
-            .split(RegExp(r'\t+|\s*\|\s*'));
-      } else if (RegExp(r'\s{2,}').hasMatch(line)) {
-        cells = line.split(RegExp(r'\s{2,}'));
-      } else {
-        cells = _splitKnownHeader(line) ?? _splitNumericTail(line) ?? <String>[line];
-      }
-
+      final cells = _splitExplicit(line) ??
+          _splitKnownHeader(line) ??
+          _splitNumericTail(line) ??
+          <String>[line];
       final cleaned = cells.map((cell) => cell.trim()).toList();
       if (cleaned.any((cell) => cell.isNotEmpty)) rows.add(cleaned);
     }
     return rows;
   }
 
+  List<String>? _splitExplicit(String line) {
+    if (line.contains('\t') || line.contains('|')) {
+      return line
+          .replaceAll(RegExp(r'^\|+|\|+$'), '')
+          .split(RegExp(r'\t+|\s*\|\s*'));
+    }
+    if (RegExp(r'\s{2,}').hasMatch(line)) {
+      return line.split(RegExp(r'\s{2,}'));
+    }
+    return null;
+  }
+
   List<String>? _splitKnownHeader(String line) {
-    final labels = [..._headerLabels]..sort((a, b) => b.length.compareTo(a.length));
+    final labels = [..._headerLabels]
+      ..sort((a, b) => b.length.compareTo(a.length));
     final escaped = labels.map(RegExp.escape).join('|');
     final expression = RegExp(
       r'(?<!\S)(' + escaped + r')(?=\s|$)',
@@ -52,6 +62,9 @@ class TableTextParser {
     if (matches.length < 2) return null;
 
     final cells = <String>[];
+    final prefix = line.substring(0, matches.first.start).trim();
+    if (prefix.isNotEmpty) cells.add(prefix);
+
     for (var index = 0; index < matches.length; index++) {
       final start = matches[index].start;
       final end = index + 1 < matches.length
@@ -67,15 +80,31 @@ class TableTextParser {
     final tokens = line.split(RegExp(r'\s+'));
     if (tokens.length < 3) return null;
 
-    var firstNumeric = tokens.length;
-    while (firstNumeric > 0 && _isNumericCell(tokens[firstNumeric - 1])) {
-      firstNumeric--;
-    }
-    if (tokens.length - firstNumeric < 2 || firstNumeric == 0) return null;
+    var cursor = tokens.length;
+    final tail = <String>[];
 
-    final description = tokens.take(firstNumeric).join(' ').trim();
+    while (cursor > 0) {
+      final token = tokens[cursor - 1];
+      if (_isNumericCell(token)) {
+        tail.insert(0, token);
+        cursor--;
+        continue;
+      }
+
+      if (_currencyTokens.contains(token.toLowerCase()) &&
+          cursor >= 2 &&
+          _isNumericCell(tokens[cursor - 2])) {
+        tail.insert(0, '\${tokens[cursor - 2]} $token');
+        cursor -= 2;
+        continue;
+      }
+      break;
+    }
+
+    if (tail.length < 2 || cursor == 0) return null;
+    final description = tokens.take(cursor).join(' ').trim();
     if (description.isEmpty) return null;
-    return <String>[description, ...tokens.skip(firstNumeric)];
+    return <String>[description, ...tail];
   }
 
   bool _isNumericCell(String value) {
