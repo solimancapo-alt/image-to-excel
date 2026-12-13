@@ -45,9 +45,10 @@ class TableTextParser {
     final labels = [..._headerLabels]..sort((a, b) => b.length.compareTo(a.length));
     final escaped = labels.map(RegExp.escape).join('|');
     final expression = RegExp(
-      r'(?<!\\S)(' + escaped + r')(?=\\s|$)',
+      r'(?<!\S)(' + escaped + r')(?=\s|$)',
       caseSensitive: false,
-    );    final matches = expression.allMatches(line).toList();
+    );
+    final matches = expression.allMatches(line).toList();
     if (matches.length < 2) return null;
 
     final cells = <String>[];
