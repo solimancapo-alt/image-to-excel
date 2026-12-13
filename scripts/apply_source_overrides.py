@@ -78,12 +78,76 @@ home.write_text(source, encoding="utf-8")
 # Give the review grid stable row numbers, readable borders, and adaptive colors.
 review = Path("lib/screens/review_screen.dart")
 review_source = review.read_text(encoding="utf-8")
+review_import = "import '../models/extracted_document.dart';"
+if review_import not in review_source:
+    raise SystemExit("ReviewScreen import anchor not found.")
+review_source = review_source.replace(
+    review_import,
+    review_import + "\\nimport '../services/invoice_totals_validator.dart';",
+    1,
+)
 # Keep the generated app compatible with the repository's strict lint rules.
 review_source = review_source.replace(
     "for (final row in document.rows) row.add('');",
     "for (final row in document.rows) { row.add(''); }",
 )
-old_table = """                        child: DataTable(
+totals_anchor = "            _buildToolbar(document),"
+if totals_anchor not in review_source:
+    raise SystemExit("ReviewScreen toolbar anchor not found.")
+review_source = review_source.replace(
+    totals_anchor,
+    totals_anchor + "\\n            _buildTotalsCheck(document),",
+    1,
+)
+
+totals_method_anchor = "  Widget _buildToolbar(ExtractedDocument document) {"
+totals_method = """  Widget _buildTotalsCheck(ExtractedDocument document) {
+    final result = const InvoiceTotalsValidator().validate(document.rows);
+    if (result == null) return const SizedBox.shrink();
+    final verified = result.isVerified;
+    final color = verified ? const Color(0xFF16834A) : const Color(0xFFE09A27);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: verified ? const Color(0xFFE8F5EC) : const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              verified ? Icons.verified_outlined : Icons.warning_amber_rounded,
+              color: color,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                result.message,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+"""
+if totals_method_anchor not in review_source:
+    raise SystemExit("ReviewScreen toolbar method anchor not found.")
+review_source = review_source.replace(
+    totals_method_anchor,
+    totals_method + totals_method_anchor,
+    1,
+)
+
+old_table = """                        child: DataTable("""
+if old_table not in review_source:
+    raise SystemExit("ReviewScreen table anchor not found.")
+
                           horizontalMargin: 12,
                           columnSpacing: 18,
                           headingRowColor: WidgetStateProperty.all(const Color(0xFFE8F5EC)),
