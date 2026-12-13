@@ -89,7 +89,7 @@ def main() -> None:
             '}\n\n'
         )
         source = source[:android_anchor.start()] + loader + source[android_anchor.start():]
-        match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
+        match = re.search(r"(?m)^([ \t]*)buildTypes[ \t]*\{", source)
         if not match:
             fail("could not safely locate buildTypes in build.gradle.kts.")
         indent = match.group(1)
@@ -126,7 +126,7 @@ def main() -> None:
             "}\n\n"
         )
         source = source[:android_anchor.start()] + loader + source[android_anchor.start():]
-        match = re.search(r"(?m)^(\s*)buildTypes\s*\{", source)
+        match = re.search(r"(?m)^([ \t]*)buildTypes[ \t]*\{", source)
         if not match:
             fail("could not safely locate buildTypes in build.gradle.")
         indent = match.group(1)
