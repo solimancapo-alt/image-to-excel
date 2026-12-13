@@ -1,39 +1,16 @@
 /// Converts OCR text into a conservative, editable grid.
 ///
 /// Tesseract's plain-text output does not expose word coordinates. This parser
-/// therefore uses explicit separators first, then common invoice headers and
-/// numeric tails as lightweight layout hints. Ambiguous prose stays in one cell
-/// rather than being split at every space.
+/// uses explicit separators first, then common invoice headers and numeric
+/// tails as lightweight layout hints. Ambiguous prose stays in one cell.
 class TableTextParser {
   const TableTextParser();
 
   static const List<String> _headerLabels = <String>[
-    'سعر الوحدة',
-    'اسم الصنف',
-    'رقم الفاتورة',
-    'الإجمالي',
-    'الاجمالي',
-    'المجموع',
-    'الكمية',
-    'الكميه',
-    'الوصف',
-    'البيان',
-    'الصنف',
-    'المنتج',
-    'العدد',
-    'السعر',
-    'الخصم',
-    'التاريخ',
-    'رقم',
-    'quantity',
-    'unit price',
-    'total',
-    'amount',
-    'price',
-    'item',
-    'description',
-    'date',
-    'qty',
+    'سعر الوحدة', 'اسم الصنف', 'رقم الفاتورة', 'الإجمالي', 'الاجمالي',
+    'المجموع', 'الكمية', 'الكميه', 'الوصف', 'البيان', 'الصنف', 'المنتج',
+    'العدد', 'السعر', 'الخصم', 'التاريخ', 'رقم', 'quantity', 'unit price',
+    'total', 'amount', 'price', 'item', 'description', 'date', 'qty',
   ];
 
   List<List<String>> parse(String text) {
@@ -94,8 +71,7 @@ class TableTextParser {
     while (firstNumeric > 0 && _isNumericCell(tokens[firstNumeric - 1])) {
       firstNumeric--;
     }
-    final numericCount = tokens.length - firstNumeric;
-    if (numericCount < 2 || firstNumeric == 0) return null;
+    if (tokens.length - firstNumeric < 2 || firstNumeric == 0) return null;
 
     final description = tokens.take(firstNumeric).join(' ').trim();
     if (description.isEmpty) return null;
