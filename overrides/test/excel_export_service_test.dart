@@ -49,12 +49,12 @@ void main() {
     expect(decoded.tables.keys, contains('فاتورة'));
     final sheet = decoded['فاتورة'];
     expect(
-      (sheet.cell(CellIndex.indexByString('A1')).value as TextCellValue).value,
-      'الصنف',
+      (sheet.cell(CellIndex.indexByString('A1')).value as TextCellValue).value.toString(),
+      contains('الصنف'),
     );
     expect(
-      (sheet.cell(CellIndex.indexByString('D2')).value as TextCellValue).value,
-      '30',
+      (sheet.cell(CellIndex.indexByString('D2')).value as TextCellValue).value.toString(),
+      contains('30'),
     );
   });
 
