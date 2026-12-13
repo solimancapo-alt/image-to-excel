@@ -31,9 +31,9 @@ class OcrCellTextSelector {
 
     if (candidates.isNotEmpty) {
       var best = candidates.first;
-      var bestScore = _arabicScore(best);
+      var bestScore = _arabicScore(best) + _consensusScore(best, candidates) * 12;
       for (final candidate in candidates.skip(1)) {
-        final score = _arabicScore(candidate);
+        final score = _arabicScore(candidate) + _consensusScore(candidate, candidates) * 12;
         if (score > bestScore) {
           best = candidate;
           bestScore = score;
@@ -80,9 +80,12 @@ class OcrCellTextSelector {
     final digits = _count(_digits, value);
     final latin = _count(_latin, value);
     // Prefer compact, coherent item labels; penalize fragmented hallucinations.
-    final fragmentationPenalty = words > 3 ? (words - 3) * 30 : 0;
+    final fragmentationPenalty = words > 3 ? (words - 3) * 40 : 0;
     return letters * 2 + words * 7 - digits * 8 - latin * 8 - fragmentationPenalty;
   }
+
+  int _consensusScore(String candidate, List<String> candidates) =>
+      candidates.where((value) => value == candidate).length;
 
   int _count(RegExp expression, String value) =>
       expression.allMatches(value).length;
