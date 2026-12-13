@@ -1,0 +1,46 @@
+name: Inspect Image to Excel source archive
+
+on:
+  push:
+    branches:
+      - feature/theme-save-table-quality
+    paths:
+      - '.github/workflows/inspect-source.yml'
+      - 'IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p extracted-source
+          unzip -q "$ZIP" -d extracted-source
+          echo "=== SOURCE FILE TREE ==="
+          find extracted-source -maxdepth 5 -type f -printf '%P (%s bytes)\n' | sort
+          echo "=== PROJECT MANIFESTS ==="
+          find extracted-source -type f \( -name 'pubspec.yaml' -o -name 'analysis_options.yaml' -o -name '*.dart' -o -name 'README*' \) -print | sort
+          echo "=== ARCHIVE SUMMARY ==="
+          du -sh extracted-source
+          find extracted-source -type f | wc -l
+
+      - name: Upload extracted source for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-to-excel-extracted-source
+          path: extracted-source/
+          if-no-files-found: error
+          retention-days: 7
