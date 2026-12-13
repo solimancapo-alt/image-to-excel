@@ -16,16 +16,34 @@ class OcrService {
     if (!await File(imagePath).exists()) {
       throw const FileSystemException('الصورة غير موجودة.');
     }
+    return _recognize(imagePath, pageSegmentationMode: '3');
+  }
 
+  /// A cell crop has a simpler layout than a full invoice page. PSM 6 is
+  /// therefore a better first pass than automatic full-page segmentation.
+  Future<String> _extractCellText(String imagePath) async {
+    final blockText = await _recognize(
+      imagePath,
+      pageSegmentationMode: '6',
+    );
+    if (blockText.trim().isNotEmpty) return blockText;
+
+    // Sparse mode can recover short labels or isolated numbers missed by PSM 6.
+    return _recognize(imagePath, pageSegmentationMode: '11');
+  }
+
+  Future<String> _recognize(
+    String imagePath, {
+    required String pageSegmentationMode,
+  }) async {
     final config = OCRConfig(
       language: 'ara+eng',
       engine: OCREngine.tesseract,
-      options: const {
+      options: {
         'preserve_interword_spaces': '1',
-        'tessedit_pageseg_mode': '3',
+        'tessedit_pageseg_mode': pageSegmentationMode,
       },
     );
-
     return TesseractOcr.extractText(imagePath, config: config);
   }
 
@@ -74,7 +92,7 @@ class OcrService {
 
         try {
           final raw = await _extractCellText(cropPath);
-          final value = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+          final value = raw.replaceAll(RegExp(r'\\s+'), ' ').trim();
           values.add(value);
           if (value.isNotEmpty) nonEmptyCells++;
         } finally {
