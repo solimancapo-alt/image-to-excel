@@ -83,16 +83,16 @@ def main() -> None:
             fail("could not safely locate the android block in build.gradle.kts.")
         # Kotlin DSL does not reliably resolve java.util/java.io as fully qualified
         # names in this generated script context. Add explicit imports before plugins.
-        imports = "import java.util.Properties\\nimport java.io.FileInputStream\\n\\n"
+        imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
         if "import java.util.Properties" not in source:
             source = imports + source
-            android_anchor = re.search(r"(?m)^android\\s*\\{", source)
+            android_anchor = re.search(r"(?m)^android\s*\{", source)
         loader = (
-            'val signingProperties = Properties()\\n'
-            'val signingPropertiesFile = rootProject.file("key.properties")\\n'
-            'if (signingPropertiesFile.exists()) {\\n'
-            '    signingProperties.load(FileInputStream(signingPropertiesFile))\\n'
-            '}\\n\\n'
+            'val signingProperties = Properties()\n'
+            'val signingPropertiesFile = rootProject.file("key.properties")\n'
+            'if (signingPropertiesFile.exists()) {\n'
+            '    signingProperties.load(FileInputStream(signingPropertiesFile))\n'
+            '}\n\n'
         )
         source = source[:android_anchor.start()] + loader + source[android_anchor.start():]
         match = re.search(r"(?m)^([ \t]*)buildTypes[ \t]*\{", source)
