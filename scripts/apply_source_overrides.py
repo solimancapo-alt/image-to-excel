@@ -90,7 +90,7 @@ old_table = """                        child: DataTable(
                           horizontalMargin: 12,
                           columnSpacing: 18,
                           headingRowColor: WidgetStateProperty.all(const Color(0xFFE8F5EC)),
-                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود \${index + 1}'))),
+                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود ${index + 1}'))),
                           rows: List.generate(document.rows.length, (rowIndex) {
                             return DataRow(
                               selected: _selectedRow == rowIndex,
@@ -142,7 +142,7 @@ new_table = """                        child: DataTable(
                               (index) => DataColumn(
                                 label: ConstrainedBox(
                                   constraints: const BoxConstraints(minWidth: 78, maxWidth: 190),
-                                  child: Text('عمود \${index + 1}', overflow: TextOverflow.ellipsis),
+                                  child: Text('عمود ${index + 1}', overflow: TextOverflow.ellipsis),
                                 ),
                               ),
                             ),
@@ -163,7 +163,7 @@ new_table = """                        child: DataTable(
                                   SizedBox(
                                     width: 34,
                                     child: Text(
-                                      '\${rowIndex + 1}',
+                                      '${rowIndex + 1}',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         color: Color(0xFF64748B),
