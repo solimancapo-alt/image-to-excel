@@ -50,6 +50,28 @@ void main() {
     expect(value, 'زيت 150');
   });
 
+  test('preserves mixed Arabic and numeric text when sparse Arabic passes agree', () {
+    final value = selector.select(
+      combined: 'زيت 150',
+      sparse: 'زيت',
+      arabic: 'زيت',
+      arabicSparse: 'زيت',
+      english: '150',
+    );
+    expect(value, 'زيت 150');
+  });
+
+  test('matches Arabic-Indic digits against Western English OCR digits', () {
+    final value = selector.select(
+      combined: 'زيت ١٥٠',
+      sparse: 'زيت',
+      arabic: 'زيت',
+      arabicSparse: 'زيت',
+      english: '150',
+    );
+    expect(value, 'زيت 150');
+  });
+
   test('does not append digits absent from the combined Arabic hypothesis', () {
     final value = selector.select(
       combined: 'زيت 00',
