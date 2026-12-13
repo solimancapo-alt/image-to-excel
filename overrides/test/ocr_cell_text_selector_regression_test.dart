@@ -61,6 +61,30 @@ void main() {
     expect(value, 'زيت');
   });
 
+  test('uses consensus when English OCR confuses 5 with 3', () {
+    final value = selector.select(
+      combined: '5',
+      sparse: '',
+      arabic: '5',
+      arabicSparse: '00050',
+      english: '3',
+      arabicLine: '5',
+      englishLine: '3',
+    );
+    expect(value, '5');
+  });
+
+  test('normalizes Arabic-Indic digits in numeric-only cells', () {
+    final value = selector.select(
+      combined: '١٥٠',
+      sparse: '',
+      arabic: '١٥٠',
+      arabicSparse: '',
+      english: '150',
+    );
+    expect(value, '150');
+  });
+
   test('uses English OCR for Western-digit-only cells', () {
     final value = selector.select(
       combined: 'a',
