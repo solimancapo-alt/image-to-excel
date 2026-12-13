@@ -12,6 +12,10 @@ on:
       - '.github/workflows/build-from-zip.yml'
   workflow_dispatch:
 
+concurrency:
+  group: image-to-excel-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
