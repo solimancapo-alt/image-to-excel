@@ -62,13 +62,18 @@ ocr_pattern = re.compile(
     r"(?m)^(?P<indent> *)final text = await _ocrService\.extractText\(ocrPath\);\n"
     r"(?P=indent)final rows = _ocrService\.toRows\(text\);"
 )
-ocr_replacement = """\g<indent>final structuredRows = await _ocrService.extractStructuredRows(
-\g<indent>  ocrPath,
-\g<indent>  onProgress: (completed, total) {
-\g<indent>    if (!mounted) return;
-\g<indent>    setState(() => _status = 'استخراج خلايا الجدول: $completed من $total...');
-\g<indent>  },
-\g<indent>);
+ocr_replacement = """\g<indent>List<List<String>>? structuredRows;
+\g<indent>try {
+\g<indent>  structuredRows = await _ocrService.extractStructuredRows(
+\g<indent>    ocrPath,
+\g<indent>    onProgress: (completed, total) {
+\g<indent>      if (!mounted) return;
+\g<indent>      setState(() => _status = 'استخراج خلايا الجدول: $completed من $total...');
+\g<indent>    },
+\g<indent>  );
+\g<indent>} catch (_) {
+\g<indent>  structuredRows = null;
+\g<indent>}
 \g<indent>final rows = structuredRows ?? _ocrService.toRows(
 \g<indent>  await _ocrService.extractText(ocrPath),
 \g<indent>);"""
