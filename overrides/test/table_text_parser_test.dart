@@ -78,9 +78,7 @@ void main() {
       <String>['B'],
     ]);
   });
-}
-
-
+  
   test('normalizes Arabic invoice columns from physical LTR to logical RTL', () {
     const normalizer = TableColumnOrderNormalizer();
     expect(
@@ -108,3 +106,4 @@ void main() {
     ];
     expect(normalizer.normalize(rows), rows);
   });
+}
