@@ -78,6 +78,11 @@ home.write_text(source, encoding="utf-8")
 # Give the review grid stable row numbers, readable borders, and adaptive colors.
 review = Path("lib/screens/review_screen.dart")
 review_source = review.read_text(encoding="utf-8")
+# Keep the generated app compatible with the repository's strict lint rules.
+review_source = review_source.replace(
+    "for (final row in document.rows) row.add('');",
+    "for (final row in document.rows) { row.add(''); }",
+)
 old_table = """                        child: DataTable(
                           horizontalMargin: 12,
                           columnSpacing: 18,
