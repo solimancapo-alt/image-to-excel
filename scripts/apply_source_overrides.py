@@ -62,24 +62,13 @@ ocr_pattern = re.compile(
     r"(?m)^(?P<indent> *)final text = await _ocrService\.extractText\(ocrPath\);\n"
     r"(?P=indent)final rows = _ocrService\.toRows\(text\);"
 )
-ocr_replacement = """\g<indent>List<List<String>>? structuredRows;
-\g<indent>try {
-\g<indent>  structuredRows = await _ocrService.extractStructuredRows(
-\g<indent>    ocrPath,
-\g<indent>    onProgress: (completed, total) {
-\g<indent>      if (!mounted) return;
-\g<indent>      setState(() => _status = 'استخراج خلايا الجدول: $completed من $total...');
-\g<indent>    },
-\g<indent>  );
-\g<indent>} catch (_) {
-\g<indent>  structuredRows = null;
-\g<indent>}
-\g<indent>final layoutRows = structuredRows == null
-\g<indent>    ? await _ocrService.extractLayoutRows(ocrPath)
-\g<indent>    : null;
-\g<indent>final rows = structuredRows ??
-\g<indent>    layoutRows ??
-\g<indent>    _ocrService.toRows(await _ocrService.extractText(ocrPath));"""
+ocr_replacement = r"""\g<indent>final rows = await _ocrService.extractBestRows(
+\g<indent>  ocrPath,
+\g<indent>  onProgress: (completed, total) {
+\g<indent>    if (!mounted) return;
+\g<indent>    setState(() => _status = 'استخراج خلايا الجدول: $completed من $total...');
+\g<indent>  },
+\g<indent>);"""
 source, ocr_replacements = ocr_pattern.subn(ocr_replacement, source)
 if ocr_replacements != 2:
     raise SystemExit(f"Expected 2 OCR extraction call sites, found {ocr_replacements}")
