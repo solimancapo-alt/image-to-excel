@@ -17,8 +17,9 @@ class OcrCellTextSelector {
     String arabicLine = '',
     String englishLine = '',
     String arabicAuto = '',
+    String arabicAdaptive = '',
   }) {
-    final candidates = [combined, sparse, arabic, arabicSparse, arabicLine, arabicAuto]
+    final candidates = [combined, sparse, arabic, arabicSparse, arabicLine, arabicAuto, arabicAdaptive]
         .map(_clean)
         .where((value) => _count(_arabic, value) >= 2)
         .map(_arabicOnly)
