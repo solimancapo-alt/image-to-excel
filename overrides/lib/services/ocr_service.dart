@@ -92,7 +92,8 @@ class OcrService {
         final pixel = scaled.getPixel(x, y);
         final value = (0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b)
             .round()
-            .clamp(0, 255);
+            .clamp(0, 255)
+            .toInt();
         histogram[value]++;
         total++;
         totalSum += value;
