@@ -95,7 +95,7 @@ _HorizontalSpan? _dominantHorizontalSpan(
   final rights = bestGroup.map((span) => span.right).toList()..sort();
   final left = lefts[lefts.length ~/ 2];
   final right = rights[rights.length ~/ 2];
-  final selectedLines = bestGroup.map((span) => span.line).toList()
+  final selectedLines = bestGroup.map((span) => span.line!).toList()
     ..sort((a, b) => a.start.compareTo(b.start));
   return _HorizontalSpan(left, right, null, selectedLines);
 }
