@@ -53,6 +53,20 @@ jobs:
           python3 scripts/apply_source_overrides.py
           python3 scripts/enable_hocr_ocr.py
 
+      - name: Download OCR language models for analysis and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/tessdata
+          curl -L --fail --retry 3 \
+            https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata \
+            -o assets/tessdata/ara.traineddata
+          curl -L --fail --retry 3 \
+            https://github.com/tesseract-ocr/tessdata_fast/raw/main/eng.traineddata \
+            -o assets/tessdata/eng.traineddata
+          test -s assets/tessdata/ara.traineddata
+          test -s assets/tessdata/eng.traineddata
+
       - name: Install dependencies
         run: flutter pub get
 
