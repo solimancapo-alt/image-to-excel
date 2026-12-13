@@ -94,7 +94,7 @@ class TableTextParser {
       if (_currencyTokens.contains(token.toLowerCase()) &&
           cursor >= 2 &&
           _isNumericCell(tokens[cursor - 2])) {
-        tail.insert(0, '\${tokens[cursor - 2]} $token');
+        tail.insert(0, '${tokens[cursor - 2]} $token');
         cursor -= 2;
         continue;
       }
