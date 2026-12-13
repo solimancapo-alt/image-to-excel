@@ -21,10 +21,10 @@ class OcrCellTextSelector {
     String arabicLine = '',
     String englishLine = '',
   }) {
-    final candidates = [combined, sparse, arabic, arabicSparse]
-        .followedBy([arabicLine])
+    final candidates = [combined, sparse, arabic, arabicSparse, arabicLine]
         .map(_clean)
-        .where((value) => _count(_arabic, value) > 0)
+        // A lone Arabic character in a numeric cell is usually OCR noise.
+        .where((value) => _count(_arabic, value) >= 2)
         .map(_arabicOnly)
         .where((value) => value.isNotEmpty)
         .toList(growable: false);
@@ -41,24 +41,19 @@ class OcrCellTextSelector {
       }
       // Preserve a numeric token only when the mixed-language pass saw it in
       // the same Arabic cell AND the independent English pass confirms it.
-      // This keeps valid combined cells such as "زيت 150" intact without
-      // reintroducing PSM 13's uncorroborated trailing-zero hallucinations.
-      final combinedText = _clean(combined);
-      final englishText = _clean(english);
-      final confirmedDigits = _confirmedDigits(combinedText, englishText);
+      final confirmedDigits = _confirmedDigits(_clean(combined), _clean(english));
       return confirmedDigits.isEmpty ? best : '$best $confirmedDigits';
     }
 
-    // Quantity and price cells are best handled by the English model.
     final englishText = _clean(english);
     final englishLineText = _clean(englishLine);
+
     // A line-mode pass can recover a truncated number (for example 12 -> 120).
-    // Otherwise vote across independent OCR passes instead of preferring English
-    // merely because it returned the same number of digits.
     if (_count(_digits, englishLineText) > _count(_digits, englishText) &&
         _isNumericOnly(englishLineText)) {
       return _normalizeNumericToken(englishLineText);
     }
+
     final numeric = _selectNumericHypothesis([
       combined,
       sparse,
@@ -70,17 +65,12 @@ class OcrCellTextSelector {
     ]);
     if (numeric != null) return numeric;
 
-    final selectedEnglish = englishText;
+    if (englishText.isNotEmpty) return englishText;
     final combinedText = _clean(combined);
-    if (selectedEnglish.isNotEmpty && combinedText.isEmpty) {
-      return selectedEnglish;
-    }
     if (combinedText.isNotEmpty) return combinedText;
     final sparseText = _clean(sparse);
     if (sparseText.isNotEmpty) return sparseText;
-    final arabicText = _clean(arabic);
-    if (arabicText.isNotEmpty) return arabicText;
-    return selectedEnglish;
+    return _clean(arabic);
   }
 
   String _clean(String value) => value
@@ -100,32 +90,12 @@ class OcrCellTextSelector {
     final words = value.split(' ').where((word) => word.isNotEmpty).length;
     final digits = _count(_digits, value);
     final latin = _count(_latin, value);
-    // Prefer compact, coherent item labels; penalize fragmented hallucinations.
     final fragmentationPenalty = words > 2 ? (words - 2) * 30 : 0;
     return letters * 2 + words * 7 - digits * 8 - latin * 8 - fragmentationPenalty;
   }
 
   bool _isNumericOnly(String value) =>
-      RegExp(r'^[0-9٠-٩۰-۹][0-9٠-٩۰-۹,٬.٫]*
-    final combinedTokens = RegExp(r'[0-9٠-٩۰-۹]+')
-        .allMatches(combined)
-        .map((match) => match.group(0)!)
-        .toSet();
-    final englishTokens = RegExp(r'[0-9٠-٩۰-۹]+')
-        .allMatches(english)
-        .map((match) => match.group(0)!)
-        .toSet();
-    final confirmed = combinedTokens.intersection(englishTokens).toList();
-    return confirmed.join(' ');
-  }
-
-  int _consensusScore(String candidate, List<String> candidates) =>
-      candidates.where((value) => value == candidate).length;
-
-  int _count(RegExp expression, String value) =>
-      expression.allMatches(value).length;
-}
-).hasMatch(value.trim());
+      RegExp(r'^[0-9٠-٩۰-۹][0-9٠-٩۰-۹,٬.٫]*$').hasMatch(value.trim());
 
   String _normalizeNumericToken(String value) => value
       .replaceAllMapped(RegExp(r'[٠-٩]'), (match) =>
@@ -152,13 +122,13 @@ class OcrCellTextSelector {
     tokens.sort((a, b) {
       final byConsensus = (counts[b] ?? 0).compareTo(counts[a] ?? 0);
       if (byConsensus != 0) return byConsensus;
-      // Stable tie-break: keep the first high-level mixed OCR result.
-      return hypotheses.indexWhere((value) =>
+      final firstA = hypotheses.indexWhere((value) =>
           _isNumericOnly(_clean(value)) &&
-          _normalizeNumericToken(_clean(value)) == a)
-          .compareTo(hypotheses.indexWhere((value) =>
+          _normalizeNumericToken(_clean(value)) == a);
+      final firstB = hypotheses.indexWhere((value) =>
           _isNumericOnly(_clean(value)) &&
-          _normalizeNumericToken(_clean(value)) == b));
+          _normalizeNumericToken(_clean(value)) == b);
+      return firstA.compareTo(firstB);
     });
     return tokens.first;
   }
