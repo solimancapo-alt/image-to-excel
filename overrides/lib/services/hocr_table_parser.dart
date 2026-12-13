@@ -47,7 +47,27 @@ class HocrTableParser {
       if (fixed.length >= 2) return fixed;
     }
 
-    // Fallback for documents without a recognizable table header.
+    // Without a reliable header, accept only lines whose two trailing
+    // right-to-left cells look numeric (quantity and price). Merge any
+    // additional rightmost item words into one item cell. This prevents
+    // per-line whitespace gaps from shifting the table columns.
+    final inferredRows = <List<String>>[];
+    for (final line in lines) {
+      final cells = _splitLine(line);
+      if (cells.length < 3 || !_hasNumericSuffix(cells)) continue;
+      final itemWords = cells.take(cells.length - 2).map((cell) => cell.text);
+      inferredRows.add([
+        itemWords.join(' ').trim(),
+        cells[cells.length - 2].text,
+        cells.last.text,
+      ]);
+    }
+    if (inferredRows.length >= 2) {
+      return inferredRows;
+    }
+
+    // Keep a conservative text fallback for non-tabular layouts. The caller
+    // will reject it as a structured table unless its rows are consistent.
     return lines
         .map(_splitLine)
         .where((row) => row.isNotEmpty)
@@ -167,6 +187,117 @@ class HocrTableParser {
     words.sort((a, b) => b.centerX.compareTo(a.centerX));
     return words.map((word) => word.text).join(' ').trim();
   }
+
+  bool _hasNumericSuffix(List<_HocrCell> cells) {
+    if (cells.length < 3) return false;
+    final quantity = _normalizeNumber(cells[cells.length - 2].text);
+    final price = _normalizeNumber(cells.last.text);
+    return _numericCell.hasMatch(quantity) && _numericCell.hasMatch(price);
+  }
+
+  String _normalizeNumber(String value) => value
+      .replaceAll('٬', ',')
+      .replaceAll('٫', '.')
+      .replaceAll(RegExp(r'[٠-٩]'), (match) =>
+          String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0x0660 + 0x30))
+      .replaceAll(RegExp(r'[۰-۹]'), (match) =>
+          String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0x06F0 + 0x30))
+      .replaceAll(RegExp(r'[^0-9+\\-.,]'), '')
+      .trim();
+
+  static final RegExp _numericCell = RegExp(r'^[+\\-]?[0-9][0-9, .]*
+
+  int _findMatchingSpanClose(String source, int start) {
+    var depth = 1;
+    for (final token in _spanToken.allMatches(source, start)) {
+      final value = token.group(0) ?? '';
+      if (value.startsWith('</')) {
+        depth--;
+        if (depth == 0) return token.start;
+      } else {
+        depth++;
+      }
+    }
+    return -1;
+  }
+
+  List<_HocrWord> _readWords(String markup) {
+    final words = <_HocrWord>[];
+    for (final opening in _spanOpen.allMatches(markup)) {
+      final attributes = opening.group(1) ?? '';
+      if (!_wordClass.hasMatch(attributes)) continue;
+      final title = _title.firstMatch(attributes)?.group(1);
+      if (title == null) continue;
+      final bounds = _bbox.firstMatch(title);
+      if (bounds == null) continue;
+      final closing = markup.indexOf('</span>', opening.end);
+      if (closing < 0) continue;
+      final text = _decodeText(markup.substring(opening.end, closing));
+      if (text.isEmpty) continue;
+
+      final left = int.parse(bounds.group(1)!);
+      final top = int.parse(bounds.group(2)!);
+      final right = int.parse(bounds.group(3)!);
+      final bottom = int.parse(bounds.group(4)!);
+      if (right <= left || bottom <= top) continue;
+      words.add(_HocrWord(
+        text: text,
+        left: left,
+        top: top,
+        right: right,
+        bottom: bottom,
+      ));
+    }
+    return words;
+  }
+
+  String _decodeText(String value) => value
+      .replaceAll(_tag, '')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('­', '')
+      .replaceAll(_spaces, ' ')
+      .trim();
+
+  double _max(double a, double b) => a > b ? a : b;
+}
+
+class _HocrLine {
+  _HocrLine(this.words);
+  final List<_HocrWord> words;
+  int get top => words.map((word) => word.top).reduce((a, b) => a < b ? a : b);
+  int get bottom => words.map((word) => word.bottom).reduce((a, b) => a > b ? a : b);
+}
+
+class _HocrCell {
+  _HocrCell(this.words);
+  final List<_HocrWord> words;
+  int get left => words.map((word) => word.left).reduce((a, b) => a < b ? a : b);
+  int get right => words.map((word) => word.right).reduce((a, b) => a > b ? a : b);
+  double get centerX => (left + right) / 2;
+  String get text => words.map((word) => word.text).join(' ').trim();
+}
+
+class _HocrWord {
+  const _HocrWord({
+    required this.text,
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final String text;
+  final int left;
+  final int top;
+  final int right;
+  final int bottom;
+  double get centerX => (left + right) / 2;
+}
+);
 
   String _normalize(String value) => value
       .replaceAll(RegExp(r'[:：،,]'), '')
