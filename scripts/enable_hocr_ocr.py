@@ -6,13 +6,25 @@ if not pubspec.is_file():
     raise SystemExit("pubspec.yaml was not found after extracting the source ZIP.")
 
 source = pubspec.read_text(encoding="utf-8")
-pattern = re.compile(r"(?m)^([ \t]+tesseract_ocr:[ \t]*)(?:\^?[0-9][^\s#]*)([ \t]*(?:#.*)?)$")
-source, count = pattern.subn(r"\g<1>^0.6.0\g<2>", source)
-if count != 1:
+lines = source.splitlines()
+matches = [
+    index for index, line in enumerate(lines)
+    if re.match(r"^[ \t]+tesseract_ocr[ \t]*:", line)
+]
+if len(matches) != 1:
     raise SystemExit(
-        "Expected exactly one tesseract_ocr dependency to upgrade; "
-        f"found {count}. Refusing to guess the dependency layout."
+        "Expected exactly one tesseract_ocr dependency; "
+        f"found {len(matches)}. Refusing to guess the dependency layout."
     )
 
-pubspec.write_text(source, encoding="utf-8")
-print("Pinned tesseract_ocr to ^0.6.0 (hOCR output support).")
+index = matches[0]
+indent = re.match(r"^([ \t]+)", lines[index]).group(1)
+lines[index:index + 1] = [
+    f"{indent}tesseract_ocr:",
+    f"{indent}  git:",
+    f"{indent}    url: https://github.com/arrrrny/tesseract_ocr.git",
+    f"{indent}    ref: 275a7f8b26ddef455a9e65df8f63cbfa7a44bbff",
+]
+
+pubspec.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print("Pinned tesseract_ocr to the verified hOCR-capable Git commit.")
