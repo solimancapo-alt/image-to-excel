@@ -8,15 +8,22 @@ import '../models/extracted_document.dart';
 class ExcelExportService {
   Future<String?> exportDocuments(List<ExtractedDocument> documents) async {
     if (documents.isEmpty) {
-      throw StateError('لا توجد بيانات لتصديرها.');
+      throw StateError('لا توجد مستندات لتصديرها.');
+    }
+
+    final exportableDocuments = documents.where(_hasMeaningfulContent).toList();
+    if (exportableDocuments.isEmpty) {
+      throw StateError(
+        'لم يتم العثور على بيانات قابلة للتصدير. ارجع للمراجعة وصحح نتيجة القراءة أولًا.',
+      );
     }
 
     final workbook = Excel.createExcel();
     final firstSheetName = workbook.tables.keys.first;
-    var firstSheetUsed = false;
+    var writtenCellCount = 0;
 
-    for (var index = 0; index < documents.length; index++) {
-      final document = documents[index];
+    for (var index = 0; index < exportableDocuments.length; index++) {
+      final document = exportableDocuments[index];
       final sheetName = _uniqueSheetName(
         workbook,
         document.title,
@@ -24,40 +31,63 @@ class ExcelExportService {
         firstSheetName,
         index == 0,
       );
-      final sheet = index == 0 ? workbook[firstSheetName] : workbook[sheetName];
 
-      if (index == 0) {
-        firstSheetUsed = true;
-        if (firstSheetName != sheetName) workbook.rename(firstSheetName, sheetName);
+      if (index == 0 && firstSheetName != sheetName) {
+        workbook.rename(firstSheetName, sheetName);
       }
+      final sheet = workbook[sheetName];
 
       for (var rowIndex = 0; rowIndex < document.rows.length; rowIndex++) {
         final row = document.rows[rowIndex];
         for (var colIndex = 0; colIndex < row.length; colIndex++) {
+          final value = row[colIndex].trim();
+          if (value.isEmpty) continue;
           final cell = CellIndex.indexByString(
             '${_columnLetters(colIndex)}${rowIndex + 1}',
           );
-          sheet.updateCell(cell, TextCellValue(row[colIndex]));
+          sheet.updateCell(cell, TextCellValue(value));
+          writtenCellCount++;
         }
       }
     }
 
-    if (!firstSheetUsed) throw StateError('تعذر إنشاء ورقة العمل.');
+    if (writtenCellCount == 0) {
+      throw StateError('تم إيقاف التصدير لأن ملف Excel لن يحتوي على أي بيانات.');
+    }
 
     final bytes = workbook.save();
-    if (bytes == null || bytes.isEmpty) {
-      throw StateError('تعذر إنشاء ملف Excel.');
+    if (bytes == null || bytes.length < 4 ||
+        bytes[0] != 0x50 || bytes[1] != 0x4B) {
+      throw StateError('تعذر إنشاء ملف Excel صالح. لم يتم حفظ أي ملف.');
     }
 
     final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
-    final baseName = _safeFileName(documents.first.title);
-    return FilePicker.platform.saveFile(
+    final baseName = _safeFileName(exportableDocuments.first.title);
+    final savedPath = await FilePicker.platform.saveFile(
       dialogTitle: 'اختيار مكان حفظ ملف Excel',
       fileName: '${baseName}_$timestamp.xlsx',
       type: FileType.custom,
       allowedExtensions: const ['xlsx'],
       bytes: Uint8List.fromList(bytes),
     );
+
+    if (savedPath == null || savedPath.trim().isEmpty) return null;
+    return savedPath;
+  }
+
+  bool _hasMeaningfulContent(ExtractedDocument document) {
+    for (final row in document.rows) {
+      for (final cell in row) {
+        final value = cell.trim();
+        if (value.isEmpty) continue;
+        if (value.startsWith('لم يتم استخراج') ||
+            value.startsWith('تعذر قراءة')) {
+          continue;
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   String _safeFileName(String value) {
@@ -83,7 +113,8 @@ class ExcelExportService {
         !(isFirst && candidate == defaultName)) {
       final ending = '_$suffix';
       final allowed = 31 - ending.length;
-      candidate = '${base.substring(0, base.length > allowed ? allowed : base.length)}$ending';
+      candidate =
+          '${base.substring(0, base.length > allowed ? allowed : base.length)}$ending';
       suffix++;
     }
     return candidate;
