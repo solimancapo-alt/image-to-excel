@@ -148,13 +148,14 @@ class OcrCellTextSelector {
   }
 
   String _confirmedDigits(String combined, String english) {
+    // Normalize Arabic-Indic and Western digits before corroborating tokens.
     final combinedTokens = RegExp(r'[0-9٠-٩۰-۹]+')
         .allMatches(combined)
-        .map((match) => match.group(0)!)
+        .map((match) => _normalizeNumericToken(match.group(0)!))
         .toSet();
     final englishTokens = RegExp(r'[0-9٠-٩۰-۹]+')
         .allMatches(english)
-        .map((match) => match.group(0)!)
+        .map((match) => _normalizeNumericToken(match.group(0)!))
         .toSet();
     final confirmed = combinedTokens.intersection(englishTokens).toList();
     return confirmed.join(' ');
