@@ -45,8 +45,8 @@ if old_block not in source:
     raise SystemExit("Table detector anchor not found; no changes made.")
 source = source.replace(old_block, new_block, 1)
 
-old_run = "      if (count >= 1) runs.add(_LineRun(start, end + 1, strength / count));"
-new_run = """      if (count >= 1) {
+old_run = "if (count >= 1) runs.add(_LineRun(start, end + 1, strength / count));"
+new_run = """if (count >= 1) {
         final coverage = strength / count;
         if (horizontal && count > 10) {
           // A filled header band is an area, not one boundary.
