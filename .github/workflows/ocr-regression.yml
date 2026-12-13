@@ -9,6 +9,7 @@ on:
       - 'overrides/**'
       - 'scripts/apply_source_overrides.py'
       - 'scripts/enable_hocr_ocr.py'
+      - 'scripts/patch_table_detector.py'
       - '.github/workflows/ocr-regression.yml'
   workflow_dispatch:
 
