@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_to_excel/services/table_text_parser.dart';
+import 'package:image_to_excel/services/table_column_order_normalizer.dart';
 
 void main() {
   const parser = TableTextParser();
@@ -78,3 +79,32 @@ void main() {
     ]);
   });
 }
+
+
+  test('normalizes Arabic invoice columns from physical LTR to logical RTL', () {
+    const normalizer = TableColumnOrderNormalizer();
+    expect(
+      normalizer.normalize([
+        ['السعر', 'الكمية', 'الصنف'],
+        ['120', '5', 'أرز فاخر'],
+        ['80', '2', 'سكر أبيض'],
+        ['150', '1', 'زيت نباتي'],
+      ]),
+      [
+        ['الصنف', 'الكمية', 'السعر'],
+        ['أرز فاخر', '5', '120'],
+        ['سكر أبيض', '2', '80'],
+        ['زيت نباتي', '1', '150'],
+      ],
+    );
+  });
+
+  test('does not reverse a left-to-right English table', () {
+    const normalizer = TableColumnOrderNormalizer();
+    final rows = [
+      ['Item', 'Qty', 'Price'],
+      ['Rice', '5', '120'],
+      ['Sugar', '2', '80'],
+    ];
+    expect(normalizer.normalize(rows), rows);
+  });
