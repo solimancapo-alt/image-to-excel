@@ -8,6 +8,7 @@ import 'image_crop_service.dart';
 import 'table_structure_detector.dart';
 import 'table_text_parser.dart';
 import 'table_column_order_normalizer.dart';
+import 'hocr_table_parser.dart';
 
 class OcrService {
   final TableStructureDetector _tableDetector = TableStructureDetector();
@@ -138,6 +139,31 @@ class OcrService {
       return null;
     }
     return const TableColumnOrderNormalizer().normalize(rows);
+  }
+
+  /// Uses Tesseract's hOCR output to retain word coordinates when a ruled
+  /// table cannot be detected. This allows row and cell reconstruction without
+  /// relying on OCR's whitespace formatting.
+  Future<List<List<String>>?> extractLayoutRows(String imagePath) async {
+    if (!await File(imagePath).exists()) {
+      throw const FileSystemException('الصورة غير موجودة.');
+    }
+    final config = OCRConfig(
+      language: 'ara+eng',
+      engine: OCREngine.tesseract,
+      options: const {
+        'preserve_interword_spaces': '1',
+        'tessedit_pageseg_mode': '3',
+      },
+    );
+    final hocr = await TesseractOcr.extractHocr(imagePath, config: config);
+    final rows = const HocrTableParser().parse(hocr);
+    if (rows.length < 2) return null;
+    final populatedRows = rows.where(
+      (row) => row.any((cell) => cell.trim().isNotEmpty),
+    ).length;
+    if (populatedRows < 2) return null;
+    return rows;
   }
 
   List<List<String>> toRows(String text) => const TableTextParser().parse(text);
