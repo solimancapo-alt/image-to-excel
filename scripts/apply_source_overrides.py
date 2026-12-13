@@ -83,20 +83,22 @@ if review_import not in review_source:
     raise SystemExit("ReviewScreen import anchor not found.")
 review_source = review_source.replace(
     review_import,
-    review_import + "\\nimport '../services/invoice_totals_validator.dart';",
+    review_import + "\nimport '../services/invoice_totals_validator.dart';",
     1,
 )
+
 # Keep the generated app compatible with the repository's strict lint rules.
 review_source = review_source.replace(
     "for (final row in document.rows) row.add('');",
     "for (final row in document.rows) { row.add(''); }",
 )
+
 totals_anchor = "            _buildToolbar(document),"
 if totals_anchor not in review_source:
     raise SystemExit("ReviewScreen toolbar anchor not found.")
 review_source = review_source.replace(
     totals_anchor,
-    totals_anchor + "\\n            _buildTotalsCheck(document),",
+    totals_anchor + "\n            _buildTotalsCheck(document),",
     1,
 )
 
@@ -144,14 +146,11 @@ review_source = review_source.replace(
     1,
 )
 
-old_table = """                        child: DataTable("""
-if old_table not in review_source:
-    raise SystemExit("ReviewScreen table anchor not found.")
-
+old_table = """                        child: DataTable(
                           horizontalMargin: 12,
                           columnSpacing: 18,
                           headingRowColor: WidgetStateProperty.all(const Color(0xFFE8F5EC)),
-                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود ${index + 1}'))),
+                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود ' + (index + 1).toString()))),
                           rows: List.generate(document.rows.length, (rowIndex) {
                             return DataRow(
                               selected: _selectedRow == rowIndex,
@@ -203,7 +202,7 @@ new_table = """                        child: DataTable(
                               (index) => DataColumn(
                                 label: ConstrainedBox(
                                   constraints: const BoxConstraints(minWidth: 78, maxWidth: 190),
-                                  child: Text('عمود ${index + 1}', overflow: TextOverflow.ellipsis),
+                                  child: Text('عمود ' + (index + 1).toString(), overflow: TextOverflow.ellipsis),
                                 ),
                               ),
                             ),
@@ -224,7 +223,7 @@ new_table = """                        child: DataTable(
                                   SizedBox(
                                     width: 34,
                                     child: Text(
-                                      '${rowIndex + 1}',
+                                      (rowIndex + 1).toString(),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         color: Color(0xFF64748B),
@@ -265,9 +264,11 @@ new_table = """                        child: DataTable(
                             );
                           }),
                         ),"""
+if old_table not in review_source:
+    raise SystemExit("ReviewScreen table anchor not found.")
 review_source = review_source.replace(old_table, new_table, 1)
 if review_source == review.read_text(encoding="utf-8"):
-    raise SystemExit("Review grid anchor not found; refusing to overwrite screen.")
+    raise SystemExit("Review screen update did not change the source.")
 review.write_text(review_source, encoding="utf-8")
 
 
