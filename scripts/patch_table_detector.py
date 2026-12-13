@@ -45,6 +45,21 @@ if old_block not in source:
     raise SystemExit("Table detector anchor not found; no changes made.")
 source = source.replace(old_block, new_block, 1)
 
+old_run = "      if (count >= 1) runs.add(_LineRun(start, end + 1, strength / count));"
+new_run = """      if (count >= 1) {
+        final coverage = strength / count;
+        if (horizontal && count > 10) {
+          // A filled header band is an area, not one boundary.
+          runs.add(_LineRun(start, start + 1, coverage));
+          runs.add(_LineRun(end, end + 1, coverage));
+        } else {
+          runs.add(_LineRun(start, end + 1, coverage));
+        }
+      }"""
+if old_run not in source:
+    raise SystemExit("Wide horizontal band anchor not found.")
+source = source.replace(old_run, new_run, 1)
+
 old_vertical = """  final verticalBoundaries = vertical
       .map((line) => ((line.start + line.end) / 2) / analysis.width)
       .toList(growable: false);
@@ -128,11 +143,34 @@ _HorizontalSpan? _dominantHorizontalSpan(
   }
   if (bestGroup.length < 3) return null;
 
-  final lefts = bestGroup.map((span) => span.left).toList()..sort();
-  final rights = bestGroup.map((span) => span.right).toList()..sort();
+  // Exclude unrelated headings with a similar width: real table rules form
+  // a dense sequence with approximately regular vertical spacing.
+  final ordered = [...bestGroup]
+    ..sort((a, b) => a.line!.start.compareTo(b.line!.start));
+  final gaps = <int>[
+    for (var i = 1; i < ordered.length; i++)
+      ordered[i].line!.start - ordered[i - 1].line!.start,
+  ]..sort();
+  final medianGap = gaps[gaps.length ~/ 2];
+  final maxGap = medianGap * 1.8 + 4;
+  List<_HorizontalSpan> bestSequence = [];
+  var sequence = <_HorizontalSpan>[];
+  for (final span in ordered) {
+    if (sequence.isNotEmpty &&
+        span.line!.start - sequence.last.line!.start > maxGap) {
+      if (sequence.length > bestSequence.length) bestSequence = sequence;
+      sequence = [];
+    }
+    sequence.add(span);
+  }
+  if (sequence.length > bestSequence.length) bestSequence = sequence;
+  if (bestSequence.length < 3) return null;
+
+  final lefts = bestSequence.map((span) => span.left).toList()..sort();
+  final rights = bestSequence.map((span) => span.right).toList()..sort();
   final left = lefts[lefts.length ~/ 2];
   final right = rights[rights.length ~/ 2];
-  final selectedLines = bestGroup.map((span) => span.line!).toList()
+  final selectedLines = bestSequence.map((span) => span.line!).toList()
     ..sort((a, b) => a.start.compareTo(b.start));
   return _HorizontalSpan(left, right, selectedLines);
 }
