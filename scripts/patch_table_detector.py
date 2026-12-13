@@ -132,12 +132,15 @@ _HorizontalSpan? _dominantHorizontalSpan(
   }
   if (spans.length < 3) return null;
 
-  final tolerance = (image.width * 0.012).round().clamp(3, 12);
+  // The filled header's top edge can be partly washed out in a photo.
+  // Allow a wider left-edge tolerance while keeping the right edge tight.
+  final leftTolerance = (image.width * 0.15).round();
+  final rightTolerance = (image.width * 0.03).round().clamp(4, 24);
   List<_HorizontalSpan> bestGroup = const [];
   for (final candidate in spans) {
     final group = spans.where((span) =>
-      (span.left - candidate.left).abs() <= tolerance &&
-      (span.right - candidate.right).abs() <= tolerance
+      (span.left - candidate.left).abs() <= leftTolerance &&
+      (span.right - candidate.right).abs() <= rightTolerance
     ).toList();
     if (group.length > bestGroup.length) bestGroup = group;
   }
