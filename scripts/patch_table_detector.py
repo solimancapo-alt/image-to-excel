@@ -175,13 +175,14 @@ _HorizontalSpan? _dominantHorizontalSpan(
   final right = rights[rights.length ~/ 2];
   final selectedLines = bestSequence.map((span) => span.line!).toList()
     ..sort((a, b) => a.start.compareTo(b.start));
-  return _HorizontalSpan(left, right, selectedLines);
+  return _HorizontalSpan(left, right, null, selectedLines);
 }
 
 class _HorizontalSpan {
-  const _HorizontalSpan(this.left, this.right, this.lines);
+  const _HorizontalSpan(this.left, this.right, this.line, [this.lines = const []]);
   final int left;
   final int right;
+  final _LineRun? line;
   final List<_LineRun> lines;
 }
 
