@@ -171,3 +171,4 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+# Manual rebuild trigger: verify stable signing after repository secrets are configured.
