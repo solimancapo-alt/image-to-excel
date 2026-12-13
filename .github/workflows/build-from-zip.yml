@@ -1,15 +1,8 @@
 name: Build Android APK from uploaded ZIP
 
+# Builds are intentionally manual while OCR regression tests are being stabilized.
+# This prevents intermediate code commits from producing installable APKs.
 on:
-  push:
-    branches:
-      - feature/theme-save-table-quality
-    paths:
-      - 'overrides/**'
-      - 'scripts/apply_source_overrides.py'
-      - 'scripts/enable_hocr_ocr.py'
-      - 'scripts/configure_android_signing.py'
-      - '.github/workflows/build-from-zip.yml'
   workflow_dispatch:
 
 concurrency:
