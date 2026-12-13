@@ -9,6 +9,8 @@ from __future__ import annotations
 import base64
 import os
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path("android")
@@ -58,6 +60,48 @@ def main() -> None:
 
     KEYSTORE.write_bytes(keystore_bytes)
     KEYSTORE.chmod(0o600)
+
+    # Validate the decoded keystore before Gradle starts. Never print secrets.
+    store_check = subprocess.run(
+        [
+            "keytool", "-list", "-keystore", str(KEYSTORE),
+            "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
+            "-alias", os.environ["ANDROID_KEY_ALIAS"],
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if store_check.returncode != 0:
+        KEYSTORE.unlink(missing_ok=True)
+        fail(
+            "the decoded JKS could not be opened with ANDROID_KEYSTORE_PASSWORD "
+            "and ANDROID_KEY_ALIAS. Recheck the matching store password and alias; "
+            "no secret values were printed."
+        )
+
+    with tempfile.TemporaryDirectory(prefix="android-signing-check-") as temp_dir:
+        request_file = Path(temp_dir) / "key-check.csr"
+        key_check = subprocess.run(
+            [
+                "keytool", "-certreq", "-noprompt",
+                "-keystore", str(KEYSTORE),
+                "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
+                "-alias", os.environ["ANDROID_KEY_ALIAS"],
+                "-keypass", os.environ["ANDROID_KEY_PASSWORD"],
+                "-file", str(request_file),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if key_check.returncode != 0 or not request_file.is_file():
+            KEYSTORE.unlink(missing_ok=True)
+            fail(
+                "the JKS opened, but ANDROID_KEY_PASSWORD could not unlock the "
+                "private key for the configured alias. Check the key password; "
+                "no secret values were printed."
+            )
 
     values = {
         "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
