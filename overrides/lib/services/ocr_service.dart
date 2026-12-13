@@ -9,6 +9,7 @@ import 'table_structure_detector.dart';
 import 'table_text_parser.dart';
 import 'table_column_order_normalizer.dart';
 import 'hocr_table_parser.dart';
+import 'ocr_cell_text_selector.dart';
 
 class OcrService {
   final TableStructureDetector _tableDetector = TableStructureDetector();
@@ -24,47 +25,30 @@ class OcrService {
   /// A cell crop has a simpler layout than a full invoice page. PSM 6 is
   /// therefore a better first pass than automatic full-page segmentation.
   Future<String> _extractCellText(String imagePath) async {
-    // PSM 6 handles multi-word cells; PSM 11 can recover isolated Arabic
-    // labels that PSM 6 sometimes misclassifies as a digit or symbol.
+    // Use language-specific passes: mixed ara+eng recognition often drops
+    // the first digit of outlined/large invoice numerals, while the Arabic
+    // model is much more reliable for isolated Arabic product names.
     final candidates = await Future.wait([
       _recognize(imagePath, pageSegmentationMode: '6'),
       _recognize(imagePath, pageSegmentationMode: '11'),
+      _recognize(imagePath, pageSegmentationMode: '6', language: 'ara'),
+      _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
     ]);
-    return _chooseCellCandidate(candidates[0], candidates[1]);
-  }
-
-  String _chooseCellCandidate(String blockText, String sparseText) {
-    final block = blockText.trim();
-    final sparse = sparseText.trim();
-    if (block.isEmpty) return sparse;
-    if (sparse.isEmpty) return block;
-
-    int arabicLetters(String value) =>
-        RegExp(r'[\u0600-\u06FF]').allMatches(value).length;
-    int digits(String value) =>
-        RegExp(r'[0-9٠-٩۰-۹]').allMatches(value).length;
-
-    final blockArabic = arabicLetters(block);
-    final sparseArabic = arabicLetters(sparse);
-    if (blockArabic != sparseArabic) {
-      return sparseArabic > blockArabic ? sparse : block;
-    }
-
-    final blockDigits = digits(block);
-    final sparseDigits = digits(sparse);
-    if (blockDigits != sparseDigits) {
-      return sparseDigits > blockDigits ? sparse : block;
-    }
-
-    return sparse.length > block.length ? sparse : block;
+    return const OcrCellTextSelector().select(
+      combined: candidates[0],
+      sparse: candidates[1],
+      arabic: candidates[2],
+      english: candidates[3],
+    );
   }
 
   Future<String> _recognize(
     String imagePath, {
     required String pageSegmentationMode,
+    String language = 'ara+eng',
   }) async {
     final config = OCRConfig(
-      language: 'ara+eng',
+      language: language,
       engine: OCREngine.tesseract,
       options: {
         'preserve_interword_spaces': '1',
