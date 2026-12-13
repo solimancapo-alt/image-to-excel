@@ -205,9 +205,7 @@ class HocrTableParser {
       .replaceAll(RegExp(r'[^0-9+\-.,]'), '')
       .trim();
 
-  static final RegExp _numericCell = RegExp(r'^[+\-]?[0-9][0-9, .]*$');
-
-  int _findMatchingSpanClose(String source, int start) {
+  static final RegExp _numericCell = RegExp(r'^[+\-]?[0-9][0-9, .]*  int _findMatchingSpanClose(String source, int start) {
     var depth = 1;
     for (final token in _spanToken.allMatches(source, start)) {
       final value = token.group(0) ?? '';
@@ -296,8 +294,7 @@ class _HocrWord {
   final int right;
   final int bottom;
   double get centerX => (left + right) / 2;
-}
-);
+});
 
   String _normalize(String value) => value
       .replaceAll(RegExp(r'[:：،,]'), '')
