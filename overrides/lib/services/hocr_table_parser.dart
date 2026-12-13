@@ -307,3 +307,4 @@ class _HocrWord {
   final int right;
   final int bottom;
   double get centerX => (left + right) / 2;
+}
