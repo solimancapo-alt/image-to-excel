@@ -60,6 +60,21 @@ if old_run not in source:
     raise SystemExit("Wide horizontal band anchor not found.")
 source = source.replace(old_run, new_run, 1)
 
+old_run = "      if (count >= 1) runs.add(_LineRun(start, end + 1, strength / count));"
+new_run = """      if (count >= 1) {
+        final coverage = strength / count;
+        if (horizontal && count > 10) {
+          // A filled header band is an area, not one boundary.
+          runs.add(_LineRun(start, start + 1, coverage));
+          runs.add(_LineRun(end, end + 1, coverage));
+        } else {
+          runs.add(_LineRun(start, end + 1, coverage));
+        }
+      }"""
+if old_run not in source:
+    raise SystemExit("Wide horizontal band anchor not found.")
+source = source.replace(old_run, new_run, 1)
+
 old_vertical = """  final verticalBoundaries = vertical
       .map((line) => ((line.start + line.end) / 2) / analysis.width)
       .toList(growable: false);
