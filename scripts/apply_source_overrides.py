@@ -74,9 +74,12 @@ ocr_replacement = """\g<indent>List<List<String>>? structuredRows;
 \g<indent>} catch (_) {
 \g<indent>  structuredRows = null;
 \g<indent>}
-\g<indent>final rows = structuredRows ?? _ocrService.toRows(
-\g<indent>  await _ocrService.extractText(ocrPath),
-\g<indent>);"""
+\g<indent>final layoutRows = structuredRows == null
+\g<indent>    ? await _ocrService.extractLayoutRows(ocrPath)
+\g<indent>    : null;
+\g<indent>final rows = structuredRows ??
+\g<indent>    layoutRows ??
+\g<indent>    _ocrService.toRows(await _ocrService.extractText(ocrPath));"""
 source, ocr_replacements = ocr_pattern.subn(ocr_replacement, source)
 if ocr_replacements != 2:
     raise SystemExit(f"Expected 2 OCR extraction call sites, found {ocr_replacements}")
