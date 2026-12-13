@@ -72,6 +72,18 @@ void main() {
     expect(value, 'زيت 150');
   });
 
+  test('prefers a clean adaptive Arabic label over noisy line OCR', () {
+    final value = selector.select(
+      combined: '',
+      sparse: '3 رقت و نباتى',
+      arabic: '3 رقت و نباتى',
+      arabicSparse: 'زيتانتاضي',
+      english: '',
+      arabicAdaptive: 'زيت نباتي 702',
+    );
+    expect(value, 'زيت نباتي');
+  });
+
   test('does not append digits absent from the combined Arabic hypothesis', () {
     final value = selector.select(
       combined: 'زيت 00',
