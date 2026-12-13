@@ -48,7 +48,11 @@ class HocrTableParser {
     }
 
     // Fallback for documents without a recognizable table header.
-    return lines.map(_splitLine).where((row) => row.isNotEmpty).toList();
+    return lines
+        .map(_splitLine)
+        .where((row) => row.isNotEmpty)
+        .map((cells) => cells.map((cell) => cell.text).toList(growable: false))
+        .toList(growable: false);
   }
 
   List<_HocrLine> _readLines(String hocr) {
