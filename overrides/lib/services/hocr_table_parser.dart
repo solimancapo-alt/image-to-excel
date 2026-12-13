@@ -202,10 +202,10 @@ class HocrTableParser {
           String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0x0660 + 0x30))
       .replaceAll(RegExp(r'[۰-۹]'), (match) =>
           String.fromCharCode(match.group(0)!.codeUnitAt(0) - 0x06F0 + 0x30))
-      .replaceAll(RegExp(r'[^0-9+\\-.,]'), '')
+      .replaceAll(RegExp(r'[^0-9+\-.,]'), '')
       .trim();
 
-  static final RegExp _numericCell = RegExp(r'^[+\\-]?[0-9][0-9, .]*
+  static final RegExp _numericCell = RegExp(r'^[+\-]?[0-9][0-9, .]*
 
   int _findMatchingSpanClose(String source, int start) {
     var depth = 1;
