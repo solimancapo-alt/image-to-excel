@@ -69,6 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           cp -a overrides/. .
+          rm -rf overrides
           python3 scripts/apply_source_overrides.py
           echo "Reviewed source updates applied."
 
