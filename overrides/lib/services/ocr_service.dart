@@ -148,22 +148,40 @@ class OcrService {
     if (!await File(imagePath).exists()) {
       throw const FileSystemException('الصورة غير موجودة.');
     }
-    final config = OCRConfig(
-      language: 'ara+eng',
-      engine: OCREngine.tesseract,
-      options: const {
-        'preserve_interword_spaces': '1',
-        'tessedit_pageseg_mode': '3',
-      },
-    );
-    final hocr = await TesseractOcr.extractHocr(imagePath, config: config);
-    final rows = const HocrTableParser().parse(hocr);
-    if (rows.length < 2) return null;
-    final populatedRows = rows.where(
-      (row) => row.any((cell) => cell.trim().isNotEmpty),
-    ).length;
-    if (populatedRows < 2) return null;
-    return rows;
+    Future<String> recognizeLayout(String psm) {
+      final config = OCRConfig(
+        language: 'ara+eng',
+        engine: OCREngine.tesseract,
+        options: {
+          'preserve_interword_spaces': '1',
+          'tessedit_pageseg_mode': psm,
+        },
+      );
+      return TesseractOcr.extractHocr(imagePath, config: config);
+    }
+
+    // PSM 3 can classify a designed invoice as a photo and skip the table.
+    // Sparse-text (11) and uniform-block (6) passes expose more table lines.
+    final hocrCandidates = await Future.wait([
+      recognizeLayout('11'),
+      recognizeLayout('6'),
+    ]);
+    final parsedCandidates = hocrCandidates
+        .map((hocr) => const HocrTableParser().parse(hocr))
+        .where((rows) => rows.length >= 2)
+        .toList();
+    if (parsedCandidates.isEmpty) return null;
+
+    int score(List<List<String>> rows) {
+      final cells = rows.fold<int>(0, (sum, row) => sum + row.length);
+      final text = rows.expand((row) => row).join(' ');
+      final arabic = RegExp(r'[\u0600-\u06FF]').allMatches(text).length;
+      final digits = RegExp(r'[0-9٠-٩۰-۹]').allMatches(text).length;
+      return rows.length * 10 + cells * 4 + arabic + digits * 2;
+    }
+
+    parsedCandidates.sort((a, b) => score(b).compareTo(score(a)));
+    return parsedCandidates.first;
   }
 
   List<List<String>> toRows(String text) => const TableTextParser().parse(text);
