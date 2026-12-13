@@ -39,7 +39,14 @@ class OcrCellTextSelector {
           bestScore = score;
         }
       }
-      return best;
+      // Preserve a numeric token only when the mixed-language pass saw it in
+      // the same Arabic cell AND the independent English pass confirms it.
+      // This keeps valid combined cells such as "زيت 150" intact without
+      // reintroducing PSM 13's uncorroborated trailing-zero hallucinations.
+      final combinedText = _clean(combined);
+      final englishText = _clean(english);
+      final confirmedDigits = _confirmedDigits(combinedText, englishText);
+      return confirmedDigits.isEmpty ? best : '$best $confirmedDigits';
     }
 
     // Quantity and price cells are best handled by the English model.
@@ -82,6 +89,19 @@ class OcrCellTextSelector {
     // Prefer compact, coherent item labels; penalize fragmented hallucinations.
     final fragmentationPenalty = words > 2 ? (words - 2) * 30 : 0;
     return letters * 2 + words * 7 - digits * 8 - latin * 8 - fragmentationPenalty;
+  }
+
+  String _confirmedDigits(String combined, String english) {
+    final combinedTokens = RegExp(r'[0-9٠-٩۰-۹]+')
+        .allMatches(combined)
+        .map((match) => match.group(0)!)
+        .toSet();
+    final englishTokens = RegExp(r'[0-9٠-٩۰-۹]+')
+        .allMatches(english)
+        .map((match) => match.group(0)!)
+        .toSet();
+    final confirmed = combinedTokens.intersection(englishTokens).toList();
+    return confirmed.join(' ');
   }
 
   int _consensusScore(String candidate, List<String> candidates) =>
