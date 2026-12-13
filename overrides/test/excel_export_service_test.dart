@@ -1,0 +1,76 @@
+import 'package:excel_plus/excel_plus.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image_to_excel/models/extracted_document.dart';
+import 'package:image_to_excel/services/excel_export_service.dart';
+
+void main() {
+  const service = ExcelExportService();
+
+  ExtractedDocument document(List<List<String>> rows, {String title = 'فاتورة'}) {
+    return ExtractedDocument(
+      id: 'test-id',
+      imagePath: '',
+      title: title,
+      rows: rows,
+    );
+  }
+
+  test('refuses an empty document list', () async {
+    expect(
+      () => service.buildWorkbookBytes(<ExtractedDocument>[]),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('refuses placeholder-only OCR results', () async {
+    expect(
+      () => service.buildWorkbookBytes(<ExtractedDocument>[
+        document(<List<String>>[
+          <String>['لم يتم استخراج نص من الصورة'],
+        ]),
+      ]),
+      throwsA(isA<StateError>()),
+    );
+  });
+
+  test('creates a readable workbook containing actual cell values', () async {
+    final bytes = await service.buildWorkbookBytes(<ExtractedDocument>[
+      document(<List<String>>[
+        <String>['الصنف', 'الكمية', 'السعر', 'الإجمالي'],
+        <String>['قلم رصاص', '2', '15', '30'],
+      ]),
+    ]);
+
+    expect(bytes.length, greaterThan(100));
+    expect(bytes[0], 0x50);
+    expect(bytes[1], 0x4B);
+
+    final decoded = Excel.decodeBytes(bytes);
+    expect(decoded.tables.keys, contains('فاتورة'));
+    final sheet = decoded['فاتورة'];
+    expect(
+      (sheet.cell(CellIndex.indexByString('A1')).value as TextCellValue).value,
+      'الصنف',
+    );
+    expect(
+      (sheet.cell(CellIndex.indexByString('D2')).value as TextCellValue).value,
+      '30',
+    );
+  });
+
+  test('skips empty OCR placeholder documents but keeps valid sheets', () async {
+    final bytes = await service.buildWorkbookBytes(<ExtractedDocument>[
+      document(<List<String>>[
+        <String>['تعذر قراءة هذه الصورة'],
+      ], title: 'صفحة فارغة'),
+      document(<List<String>>[
+        <String>['Item', 'Qty'],
+        <String>['Pen', '3'],
+      ], title: 'Valid'),
+    ]);
+
+    final decoded = Excel.decodeBytes(bytes);
+    expect(decoded.tables.keys, contains('Valid'));
+    expect(decoded.tables.keys, isNot(contains('صفحة فارغة')));
+  });
+}
