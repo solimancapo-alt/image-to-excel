@@ -51,6 +51,32 @@ void main() {
     expect(first.rows[1][0], 'أرز');
   });
 
+  testWidgets('shows a warning when invoice totals do not reconcile', (tester) async {
+    final document = ExtractedDocument(
+      id: 'invoice-total',
+      imagePath: '',
+      title: 'إيصال استلام',
+      rows: <List<String>>[
+        <String>['الصنف', 'الكمية', 'السعر'],
+        <String>['أرز فاخر', '5', '120'],
+        <String>['سكر أبيض', '2', '80'],
+        <String>['زيت نباتي', '1', '150'],
+        <String>['مكرونة', '3', '90'],
+        <String>['شاي', '1', '100'],
+        <String>['إجمالي الأصناف:', '550', ''],
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: ReviewScreen(documents: <ExtractedDocument>[document])),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('مراجعة الإجمالي'), findsOneWidget);
+    expect(find.textContaining('مجموع الأسعار 540'), findsOneWidget);
+    expect(find.textContaining('مجموع الكمية × السعر 1280'), findsOneWidget);
+  });
+
   testWidgets('review grid shows row numbers and edits a cell', (tester) async {
     final document = ExtractedDocument(
       id: 'doc-1',
