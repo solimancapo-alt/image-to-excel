@@ -48,6 +48,29 @@ void main() {
     ]);
   });
 
+  test('preserves a prefix before recognized invoice headings', () {
+    expect(parser.parse('بيانات الصنف الكمية السعر الإجمالي'), <List<String>>[
+      <String>['بيانات', 'الصنف', 'الكمية', 'السعر', 'الإجمالي'],
+    ]);
+  });
+
+  test('keeps a separated Egyptian currency marker with its amount', () {
+    expect(parser.parse('قلم رصاص ٢ ١٥ ج.م ٣٠ ج.م'), <List<String>>[
+      <String>['قلم رصاص', '٢', '١٥ ج.م', '٣٠ ج.م'],
+    ]);
+  });
+
+  test('splits three-column invoice rows with Arabic digits', () {
+    expect(
+      parser.parse('الصنف الكمية السعر\nقلم رصاص ٢ ١٥\nكراسة ٣ ٢٠'),
+      <List<String>>[
+        <String>['الصنف', 'الكمية', 'السعر'],
+        <String>['قلم رصاص', '٢', '١٥'],
+        <String>['كراسة', '٣', '٢٠'],
+      ],
+    );
+  });
+
   test('ignores empty lines and normalizes Windows line endings', () {
     expect(parser.parse('A\r\n\r\nB'), <List<String>>[
       <String>['A'],
