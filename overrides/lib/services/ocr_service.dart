@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:image/image.dart' as img;
+
 import 'package:tesseract_ocr/ocr_engine_config.dart';
 import 'package:tesseract_ocr/tesseract_ocr.dart';
 
@@ -25,31 +27,110 @@ class OcrService {
   /// A cell crop has a simpler layout than a full invoice page. PSM 6 is
   /// therefore a better first pass than automatic full-page segmentation.
   Future<String> _extractCellText(String imagePath) async {
-    // Use language-specific passes: mixed ara+eng recognition often drops
-    // the first digit of outlined/large invoice numerals, while the Arabic
-    // model is much more reliable for isolated Arabic product names.
-    // Use both block and sparse segmentation for Arabic cells. Decorative
-    // invoice fonts can be missed by PSM 6 even when the cell is correctly
-    // cropped; PSM 11/13 provide independent segmentation hypotheses.
-    // Keep an English-only pass for numeric cells (quantity / price).
-    final candidates = await Future.wait([
-      _recognize(imagePath, pageSegmentationMode: '6'),
-      _recognize(imagePath, pageSegmentationMode: '11'),
-      _recognize(imagePath, pageSegmentationMode: '11', language: 'ara'),
-      _recognize(imagePath, pageSegmentationMode: '13', language: 'ara'),
-      _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
-      _recognize(imagePath, pageSegmentationMode: '7', language: 'ara'),
-      _recognize(imagePath, pageSegmentationMode: '7', language: 'eng'),
-    ]);
-    return const OcrCellTextSelector().select(
-      combined: candidates[0],
-      sparse: candidates[1],
-      arabic: candidates[2],
-      arabicSparse: candidates[3],
-      english: candidates[4],
-      arabicLine: candidates[5],
-      englishLine: candidates[6],
+    // Seven raw hypotheses plus one Otsu-upscaled automatic Arabic pass.
+    // The latter recovers decorative item labels that block/line modes miss.
+    final tempDirectory = await Directory.systemTemp.createTemp('ocr_cell_');
+    String? optimizedPath;
+    try {
+      try {
+        optimizedPath = await _createOtsuCellCopy(imagePath, tempDirectory);
+      } catch (_) {
+        // Keep the original seven-pass route if image enhancement fails.
+      }
+      final futures = <Future<String>>[
+        _recognize(imagePath, pageSegmentationMode: '6'),
+        _recognize(imagePath, pageSegmentationMode: '11'),
+        _recognize(imagePath, pageSegmentationMode: '11', language: 'ara'),
+        _recognize(imagePath, pageSegmentationMode: '13', language: 'ara'),
+        _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
+        _recognize(imagePath, pageSegmentationMode: '7', language: 'ara'),
+        _recognize(imagePath, pageSegmentationMode: '7', language: 'eng'),
+      ];
+      if (optimizedPath != null) {
+        futures.add(_recognize(
+          optimizedPath,
+          pageSegmentationMode: '3',
+          language: 'ara',
+        ));
+      }
+      final candidates = await Future.wait(futures);
+      return const OcrCellTextSelector().select(
+        combined: candidates[0],
+        sparse: candidates[1],
+        arabic: candidates[2],
+        arabicSparse: candidates[3],
+        english: candidates[4],
+        arabicLine: candidates[5],
+        englishLine: candidates[6],
+        arabicAuto: candidates.length > 7 ? candidates[7] : '',
+      );
+    } finally {
+      try {
+        await tempDirectory.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  Future<String> _createOtsuCellCopy(
+    String sourcePath,
+    Directory tempDirectory,
+  ) async {
+    final source = img.decodeImage(await File(sourcePath).readAsBytes());
+    if (source == null) throw const FormatException('Unable to decode OCR cell.');
+    final gray = img.grayscale(source);
+    final scaled = img.copyResize(
+      gray,
+      width: source.width * 3,
+      height: source.height * 3,
+      interpolation: img.Interpolation.linear,
     );
+    final histogram = List<int>.filled(256, 0);
+    var total = 0;
+    var totalSum = 0.0;
+    for (var y = 0; y < scaled.height; y++) {
+      for (var x = 0; x < scaled.width; x++) {
+        final pixel = scaled.getPixel(x, y);
+        final value = (0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b)
+            .round()
+            .clamp(0, 255);
+        histogram[value]++;
+        total++;
+        totalSum += value;
+      }
+    }
+
+    var backgroundWeight = 0;
+    var backgroundSum = 0.0;
+    var bestVariance = -1.0;
+    var threshold = 127;
+    for (var value = 0; value < 256; value++) {
+      backgroundWeight += histogram[value];
+      if (backgroundWeight == 0) continue;
+      final foregroundWeight = total - backgroundWeight;
+      if (foregroundWeight == 0) break;
+      backgroundSum += value * histogram[value];
+      final backgroundMean = backgroundSum / backgroundWeight;
+      final foregroundMean = (totalSum - backgroundSum) / foregroundWeight;
+      final difference = backgroundMean - foregroundMean;
+      final variance = backgroundWeight * foregroundWeight * difference * difference;
+      if (variance > bestVariance) {
+        bestVariance = variance;
+        threshold = value;
+      }
+    }
+
+    final binary = img.Image(width: scaled.width, height: scaled.height);
+    for (var y = 0; y < scaled.height; y++) {
+      for (var x = 0; x < scaled.width; x++) {
+        final pixel = scaled.getPixel(x, y);
+        final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
+        final shade = luminance < threshold ? 0 : 255;
+        binary.setPixel(x, y, img.ColorRgb8(shade, shade, shade));
+      }
+    }
+    final output = File(tempDirectory.path + '/cell-otsu.png');
+    await output.writeAsBytes(img.encodePng(binary));
+    return output.path;
   }
 
   Future<String> _recognize(
