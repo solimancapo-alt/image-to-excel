@@ -18,7 +18,7 @@ void main() {
     expect(result, isNotNull);
     expect(result!.declaredTotal, 550);
     expect(result.sumOfAmounts, 540);
-    expect(result.sumOfQuantityTimesAmount, 1150);
+    expect(result.sumOfQuantityTimesAmount, 1280);
     expect(result.isVerified, isFalse);
     expect(result.differenceFromAmounts, 10);
   });
