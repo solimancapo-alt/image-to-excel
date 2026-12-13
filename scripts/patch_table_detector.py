@@ -86,25 +86,33 @@ _HorizontalSpan? _dominantHorizontalSpan(
     // slightly skewed and a single scanline can miss the pale blue rule.
     final bandTop = (line.start - 2).clamp(0, image.height - 1);
     final bandBottom = (line.end + 2).clamp(bandTop + 1, image.height);
-    var left = -1;
-    var right = -1;
-    for (var x = 0; x < image.width; x++) {
+    var runStart = -1;
+    var longestStart = -1;
+    var longestEnd = -1;
+    for (var x = 0; x <= image.width; x++) {
       var hasInk = false;
-      for (var y = bandTop; y < bandBottom; y++) {
-        final pixel = image.getPixel(x, y);
-        final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
-        if (luminance < 125) {
-          hasInk = true;
-          break;
+      if (x < image.width) {
+        for (var y = bandTop; y < bandBottom; y++) {
+          final pixel = image.getPixel(x, y);
+          final luminance = 0.299 * pixel.r + 0.587 * pixel.g + 0.114 * pixel.b;
+          if (luminance < 125) {
+            hasInk = true;
+            break;
+          }
         }
       }
       if (hasInk) {
-        if (left < 0) left = x;
-        right = x;
+        if (runStart < 0) runStart = x;
+      } else if (runStart >= 0) {
+        if (x - runStart > longestEnd - longestStart) {
+          longestStart = runStart;
+          longestEnd = x;
+        }
+        runStart = -1;
       }
     }
-    if (left >= 0 && right - left >= image.width * 0.20) {
-      spans.add(_HorizontalSpan(left, right + 1, line));
+    if (longestStart >= 0 && longestEnd - longestStart >= image.width * 0.20) {
+      spans.add(_HorizontalSpan(longestStart, longestEnd, line));
     }
   }
   if (spans.length < 3) return null;
