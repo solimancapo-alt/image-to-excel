@@ -88,7 +88,42 @@ class HocrTableParser {
       lines.add(_HocrLine(words));
     }
     lines.sort((a, b) => a.top.compareTo(b.top));
-    return lines;
+
+    // Tesseract may emit one ocr_line per column even when words share
+    // the same visual table row. Re-cluster fragments by vertical geometry.
+    if (lines.length < 2) return lines;
+    final heights = lines.map((line) => line.bottom - line.top).toList()..sort();
+    final medianHeight = heights[heights.length ~/ 2].toDouble();
+    final maxCenterDistance = medianHeight * 0.62;
+    final merged = <_HocrLine>[];
+    for (final line in lines) {
+      if (merged.isEmpty) {
+        merged.add(_HocrLine([...line.words]));
+        continue;
+      }
+      final previous = merged.last;
+      final previousCenter = (previous.top + previous.bottom) / 2;
+      final currentCenter = (line.top + line.bottom) / 2;
+      final overlap = _max(
+        0,
+        _min(previous.bottom, line.bottom) - _max(previous.top, line.top),
+      );
+      final smallerHeight = _min(
+        previous.bottom - previous.top,
+        line.bottom - line.top,
+      );
+      final sameVisualRow = (currentCenter - previousCenter).abs() <=
+              maxCenterDistance &&
+          smallerHeight > 0 &&
+          overlap / smallerHeight >= 0.35;
+      if (sameVisualRow) {
+        previous.words.addAll(line.words);
+      } else {
+        merged.add(_HocrLine([...line.words]));
+      }
+    }
+    merged.sort((a, b) => a.top.compareTo(b.top));
+    return merged;
   }
 
   int _findTableHeader(List<_HocrLine> lines) {
@@ -273,7 +308,8 @@ class HocrTableParser {
       .replaceAll(_spaces, ' ')
       .trim();
 
-  double _max(double a, double b) => a > b ? a : b;
+  double _max(num a, num b) => a > b ? a.toDouble() : b.toDouble();
+  double _min(num a, num b) => a < b ? a.toDouble() : b.toDouble();
 }
 
 class _HocrLine {
