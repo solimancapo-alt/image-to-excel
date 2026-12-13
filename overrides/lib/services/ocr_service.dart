@@ -28,19 +28,19 @@ class OcrService {
     // Use language-specific passes: mixed ara+eng recognition often drops
     // the first digit of outlined/large invoice numerals, while the Arabic
     // model is much more reliable for isolated Arabic product names.
+    // Three complementary passes are enough for most cells. Avoid running
+    // five full Tesseract jobs for every cell; invoices can contain dozens.
     final candidates = await Future.wait([
       _recognize(imagePath, pageSegmentationMode: '6'),
-      _recognize(imagePath, pageSegmentationMode: '11'),
-      _recognize(imagePath, pageSegmentationMode: '6', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '11', language: 'ara'),
       _recognize(imagePath, pageSegmentationMode: '6', language: 'eng'),
     ]);
     return const OcrCellTextSelector().select(
       combined: candidates[0],
-      sparse: candidates[1],
-      arabic: candidates[2],
-      arabicSparse: candidates[3],
-      english: candidates[4],
+      sparse: '',
+      arabic: candidates[1],
+      arabicSparse: '',
+      english: candidates[2],
     );
   }
 
