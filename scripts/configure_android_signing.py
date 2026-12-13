@@ -147,7 +147,7 @@ def main() -> None:
 
     values = {
         "storePassword": secrets["ANDROID_KEYSTORE_PASSWORD"],
-        "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+        "keyPassword": secrets["ANDROID_KEY_PASSWORD"],
         "keyAlias": secrets["ANDROID_KEY_ALIAS"],
         "storeFile": "release-key.jks",
     }
