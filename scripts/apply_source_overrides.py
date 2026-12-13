@@ -150,7 +150,7 @@ old_table = """                        child: DataTable(
                           horizontalMargin: 12,
                           columnSpacing: 18,
                           headingRowColor: WidgetStateProperty.all(const Color(0xFFE8F5EC)),
-                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود ' + (index + 1).toString()))),
+                          columns: List.generate(maxColumns, (index) => DataColumn(label: Text('عمود ${index + 1}'))),
                           rows: List.generate(document.rows.length, (rowIndex) {
                             return DataRow(
                               selected: _selectedRow == rowIndex,
