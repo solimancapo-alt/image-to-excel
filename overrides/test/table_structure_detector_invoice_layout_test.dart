@@ -38,3 +38,4 @@ void main() {
     expect(result.cells, hasLength(9));
   });
 }
+
