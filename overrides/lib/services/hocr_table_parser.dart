@@ -8,24 +8,24 @@ class HocrTableParser {
   const HocrTableParser();
 
   static final RegExp _spanOpen =
-      RegExp(r'<span\\b([^>]*)>', caseSensitive: false);
+      RegExp(r'<span\b([^>]*)>', caseSensitive: false);
   static final RegExp _spanToken =
-      RegExp(r'</?span\\b[^>]*>', caseSensitive: false);
+      RegExp(r'</?span\b[^>]*>', caseSensitive: false);
   static final RegExp _lineClass =
-      RegExp(r'\\bocr_line\\b', caseSensitive: false);
+      RegExp(r'\bocr_line\b', caseSensitive: false);
   static final RegExp _wordClass =
-      RegExp(r'\\bocrx_word\\b', caseSensitive: false);
+      RegExp(r'\bocrx_word\b', caseSensitive: false);
   static final RegExp _title = RegExp(
-    r'''\\btitle\\s*=\\s*["']([^"']*)["']''',
+    r'''\btitle\s*=\s*["']([^"']*)["']''',
     caseSensitive: false,
   );
   static final RegExp _bbox = RegExp(
-    r'\\bbbox\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+)',
+    r'\bbbox\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)',
     caseSensitive: false,
   );
   static final RegExp _tag = RegExp(r'<[^>]+>');
-  static final RegExp _spaces = RegExp(r'\\s+');
-  static final RegExp _punctuationOnly = RegExp(r'^[|:;,.ـ\\-]+$');
+  static final RegExp _spaces = RegExp(r'\s+');
+  static final RegExp _punctuationOnly = RegExp(r'^[|:;,.ـ\-]+$');
 
   static const Set<String> _itemHeaders = {
     'الصنف', 'اسم الصنف', 'البيان', 'الوصف', 'المنتج', 'item', 'description',
