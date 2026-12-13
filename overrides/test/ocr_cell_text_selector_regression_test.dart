@@ -39,6 +39,28 @@ void main() {
     expect(value, 'زيت نباتى');
   });
 
+  test('preserves a mixed Arabic label and number confirmed by both OCR modes', () {
+    final value = selector.select(
+      combined: 'زيت 150',
+      sparse: '',
+      arabic: 'زيت',
+      arabicSparse: '',
+      english: '150',
+    );
+    expect(value, 'زيت 150');
+  });
+
+  test('does not append digits absent from the combined Arabic hypothesis', () {
+    final value = selector.select(
+      combined: 'زيت 00',
+      sparse: '',
+      arabic: 'زيت',
+      arabicSparse: '',
+      english: '150',
+    );
+    expect(value, 'زيت');
+  });
+
   test('uses English OCR for Western-digit-only cells', () {
     final value = selector.select(
       combined: 'a',
