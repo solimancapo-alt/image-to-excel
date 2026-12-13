@@ -241,7 +241,7 @@ class OcrService {
     var arabicItemRows = 0;
     for (final row in rows.skip(1)) {
       if (row.isEmpty) continue;
-      if (RegExp(r'[\\u0600-\\u06FF]').hasMatch(row.first)) {
+      if (RegExp(r'[\u0600-\u06FF]').hasMatch(row.first)) {
         arabicItemRows++;
       }
       if (row.length >= 3) {
@@ -260,7 +260,7 @@ class OcrService {
 
   String _normalizeCell(String value) => value
       .replaceAll(RegExp(r'[:：،,]'), '')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim()
       .toLowerCase();
 
@@ -272,9 +272,7 @@ class OcrService {
         .replaceAll('LE', '')
         .replaceAll(' ', '')
         .trim();
-    return RegExp(r'^[+\\-]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹,٬.٫]*
-}
-)
+    return RegExp(r'^[+\-]?[0-9٠-٩۰-۹][0-9٠-٩۰-۹,٬.٫]*$')
         .hasMatch(normalized);
   }
 
