@@ -4,6 +4,14 @@ name: Build Android APK from uploaded ZIP
 # This prevents intermediate code commits from producing installable APKs.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-save-table-quality
+    paths:
+      - '.github/workflows/build-from-zip.yml'
+      - 'IMAGE_TO_EXCEL_PHASE_1_1_1_ANALYZER_FIX_SOURCE.zip'
+      - 'overrides/**'
+      - 'scripts/**'
 
 concurrency:
   group: image-to-excel-android-${{ github.ref }}
