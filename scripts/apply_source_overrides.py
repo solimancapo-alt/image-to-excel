@@ -54,6 +54,28 @@ new_settings = """          actions: [
 if old_settings not in source:
     raise SystemExit("Settings button anchor not found")
 source = source.replace(old_settings, new_settings, 1)
+
+# Prefer cell-by-cell OCR for clearly ruled tables. Fall back to full-page OCR
+# when no reliable grid is detected or the table is too large.
+import re
+ocr_pattern = re.compile(
+    r"(?m)^(?P<indent> *)final text = await _ocrService\\.extractText\\(ocrPath\\);\\n"
+    r"(?P=indent)final rows = _ocrService\\.toRows\\(text\\);"
+)
+ocr_replacement = """\\g<indent>final structuredRows = await _ocrService.extractStructuredRows(
+\\g<indent>  ocrPath,
+\\g<indent>  onProgress: (completed, total) {
+\\g<indent>    if (!mounted) return;
+\\g<indent>    setState(() => _status = 'استخراج خلايا الجدول: $completed من $total...');
+\\g<indent>  },
+\\g<indent>);
+\\g<indent>final rows = structuredRows ?? _ocrService.toRows(
+\\g<indent>  await _ocrService.extractText(ocrPath),
+\\g<indent>);"""
+source, ocr_replacements = ocr_pattern.subn(ocr_replacement, source)
+if ocr_replacements != 2:
+    raise SystemExit(f"Expected 2 OCR extraction call sites, found {ocr_replacements}")
+
 home.write_text(source, encoding="utf-8")
 
 status = Path("PROJECT_STATUS.md")
