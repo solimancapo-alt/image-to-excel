@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_to_excel/services/ocr_cell_text_selector.dart';
 
+// Regression coverage for Arabic labels and numeric invoice cells.
 void main() {
   const selector = OcrCellTextSelector();
 
