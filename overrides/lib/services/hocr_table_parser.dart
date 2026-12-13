@@ -74,7 +74,7 @@ class HocrTableParser {
   int _findTableHeader(List<_HocrLine> lines) {
     for (var i = 0; i < lines.length; i++) {
       final cells = _splitLine(lines[i]);
-      final text = cells.map(_normalize).toSet();
+      final text = cells.map((cell) => _normalize(cell.text)).toSet();
       final hasItem = text.any(_itemHeaders.contains);
       final hasQuantity = text.any(_quantityHeaders.contains);
       final hasPrice = text.any(_priceHeaders.contains);
