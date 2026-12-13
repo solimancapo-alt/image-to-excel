@@ -100,8 +100,8 @@ _HorizontalSpan? _dominantHorizontalSpan(
   for (final line in horizontalLines) {
     // Scan a narrow band, not one row: photographed receipts are often
     // slightly skewed and a single scanline can miss the pale blue rule.
-    final bandTop = (line.start - 2).clamp(0, image.height - 1);
-    final bandBottom = (line.end + 2).clamp(bandTop + 1, image.height);
+    final bandTop = (line.start - 2).clamp(0, image.height - 1).toInt();
+    final bandBottom = (line.end + 2).clamp(bandTop + 1, image.height).toInt();
     var runStart = -1;
     var longestStart = -1;
     var longestEnd = -1;
