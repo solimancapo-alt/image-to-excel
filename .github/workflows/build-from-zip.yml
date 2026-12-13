@@ -2,6 +2,13 @@
 name: Build Android APK from uploaded ZIP
 
 on:
+  push:
+    branches:
+      - feature/theme-save-table-quality
+    paths:
+      - 'overrides/**'
+      - 'scripts/apply_source_overrides.py'
+      - '.github/workflows/build-from-zip.yml'
   workflow_dispatch:
 
 permissions:
@@ -57,6 +64,14 @@ jobs:
 
           echo "Source extracted successfully."
 
+      - name: Apply reviewed source updates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -a overrides/. .
+          python3 scripts/apply_source_overrides.py
+          echo "Reviewed source updates applied."
+
       - name: Generate Android platform
         run: |
           set -e
@@ -91,33 +106,6 @@ jobs:
 
       - name: Install Flutter dependencies
         run: flutter pub get
-
-      - name: Fix outdated home screen widget test
-        shell: bash
-        run: |
-          set -e
-          mkdir -p test
-
-          cat > test/widget_test.dart <<'EOF'
-          import 'package:flutter/material.dart';
-          import 'package:flutter_test/flutter_test.dart';
-          import '../lib/main.dart' as app;
-
-          void main() {
-            testWidgets(
-              'Image to Excel home screen starts successfully',
-              (WidgetTester tester) async {
-                app.main();
-
-                await tester.pump();
-                await tester.pump(const Duration(seconds: 2));
-
-                expect(tester.takeException(), isNull);
-                expect(find.byType(MaterialApp), findsOneWidget);
-              },
-            );
-          }
-          EOF
 
       - name: Analyze Flutter project
         run: flutter analyze --no-fatal-infos
