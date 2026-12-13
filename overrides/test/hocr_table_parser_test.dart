@@ -4,7 +4,7 @@ import 'package:image_to_excel/services/hocr_table_parser.dart';
 void main() {
   const parser = HocrTableParser();
 
-  test('rebuilds RTL table cells from hOCR word coordinates', () {
+  test('uses header positions to keep columns fixed across table rows', () {
     const hocr = '''
       <span class='ocr_line' title='bbox 10 10 270 30'>
         <span class='ocrx_word' title='bbox 20 10 60 30; x_wconf 96'>السعر</span>
@@ -17,11 +17,17 @@ void main() {
         <span class='ocrx_word' title='bbox 200 40 225 60; x_wconf 94'>فاخر</span>
         <span class='ocrx_word' title='bbox 230 40 260 60; x_wconf 93'>أرز</span>
       </span>
+      <span class='ocr_line' title='bbox 10 70 270 90'>
+        <span class='ocrx_word' title='bbox 20 70 45 90'>80</span>
+        <span class='ocrx_word' title='bbox 110 70 125 90'>2</span>
+        <span class='ocrx_word' title='bbox 210 70 250 90'>سكر</span>
+      </span>
     ''';
 
     expect(parser.parse(hocr), [
       ['الصنف', 'الكمية', 'السعر'],
       ['أرز فاخر', '5', '120'],
+      ['سكر', '2', '80'],
     ]);
   });
 
@@ -32,7 +38,7 @@ void main() {
     );
   });
 
-  test('does not split adjacent words inside a cell', () {
+  test('does not split adjacent words inside a cell without a header', () {
     const hocr = '''
       <span class='ocr_line' title='bbox 90 10 190 30'>
         <span class='ocrx_word' title='bbox 100 10 135 30'>أرز</span>
