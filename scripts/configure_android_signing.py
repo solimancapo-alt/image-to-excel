@@ -83,23 +83,44 @@ def main() -> None:
             "No secret values were printed."
         )
 
-    alias_check = subprocess.run(
+    # Validate the configured alias. If it is stale or mistyped, safely
+    # recover only when the keystore contains exactly one private-key entry.
+    alias_listing = subprocess.run(
         [
-            "keytool", "-list", "-keystore", str(KEYSTORE),
-            "-storepass", os.environ["ANDROID_KEYSTORE_PASSWORD"],
-            "-alias", secrets["ANDROID_KEY_ALIAS"],
+            "keytool", "-list", "-v", "-keystore", str(KEYSTORE),
+            "-storepass", secrets["ANDROID_KEYSTORE_PASSWORD"],
         ],
         capture_output=True,
         text=True,
         check=False,
     )
-    if alias_check.returncode != 0:
+    if alias_listing.returncode != 0:
         KEYSTORE.unlink(missing_ok=True)
-        fail(
-            "the JKS opened successfully, but ANDROID_KEY_ALIAS was not found "
-            "inside it. Check the alias from the original signing setup; "
-            "no secret values were printed."
-        )
+        fail("the JKS opened, but its entries could not be inspected.")
+
+    entry_blocks = re.findall(
+        r"(?ms)^Alias name:\\s*(.*?)\\s*\\n((?:(?!^Alias name:).*(?:\\n|$))*)",
+        alias_listing.stdout,
+    )
+    private_aliases = [
+        alias.strip()
+        for alias, details in entry_blocks
+        if re.search(r"(?m)^Entry type:\\s*PrivateKeyEntry\\s*$", details)
+    ]
+    configured_alias = secrets["ANDROID_KEY_ALIAS"]
+    if configured_alias not in private_aliases:
+        if len(private_aliases) == 1:
+            secrets["ANDROID_KEY_ALIAS"] = private_aliases[0]
+            print(
+                "Configured alias did not match; safely selected the only "
+                "private-key entry found in the keystore."
+            )
+        else:
+            KEYSTORE.unlink(missing_ok=True)
+            fail(
+                "the configured alias was not found and the keystore does not "
+                "contain exactly one private-key entry; refusing to guess."
+            )
 
     with tempfile.TemporaryDirectory(prefix="android-signing-check-") as temp_dir:
         request_file = Path(temp_dir) / "key-check.csr"
