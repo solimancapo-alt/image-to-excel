@@ -96,8 +96,12 @@ class OcrService {
       for (var column = 0; column < columnCount; column++) {
         final left = detection.verticalBoundaries[column];
         final right = detection.verticalBoundaries[column + 1];
-        final top = detection.horizontalBoundaries[row];
-        final bottom = detection.horizontalBoundaries[row + 1];
+        // The detector samples a resized photo; its horizontal rule center
+        // can land 2–3 px below the physical ink line. Move both crop edges
+        // slightly upward so the cell inset does not clip the tops of digits.
+        final top = (detection.horizontalBoundaries[row] - 0.003).clamp(0.0, 1.0);
+        final bottom = (detection.horizontalBoundaries[row + 1] - 0.003)
+            .clamp(0.0, 1.0);
         final insetX = math.min((right - left) * 0.025, 0.004).toDouble();
         final insetY = math.min((bottom - top) * 0.035, 0.006).toDouble();
 
