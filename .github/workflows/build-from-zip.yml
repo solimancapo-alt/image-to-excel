@@ -168,7 +168,6 @@ jobs:
 
       - name: Smoke test on Android 16 emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
         env:
           ANDROID_I_WANT_MY_TCG: yes
         with:
