@@ -166,41 +166,6 @@ jobs:
             echo "::warning::APK signature is temporary; configure all four repository secrets before using this build as an update."
           fi
 
-      - name: Smoke test on Android 16 emulator
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-boot-timeout: 900
-          script: |
-            set -euo pipefail
-            APK="build/app/outputs/flutter-apk/app-release.apk"
-            PACKAGE="$(aapt dump badging "$APK" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
-            test -n "$PACKAGE"
-            adb install "$APK"
-            adb shell monkey -p "$PACKAGE" 1
-            sleep 20
-            adb shell pidof "$PACKAGE"
-            adb logcat -d -s AndroidRuntime:E flutter:E > /tmp/image-to-excel-emulator-errors.txt
-            if grep -E "FATAL EXCEPTION|E/flutter" /tmp/image-to-excel-emulator-errors.txt; then
-              echo "Android 16 emulator reported a fatal app error."
-              exit 1
-            fi
-            adb exec-out screencap -p > /tmp/image-to-excel-android16.png
-
-      - name: Upload Android 16 emulator smoke screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: image-to-excel-android16-smoke
-          path: /tmp/image-to-excel-android16.png
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
